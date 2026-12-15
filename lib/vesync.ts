@@ -9,7 +9,7 @@ export const metrics = {
   BMI: { unit: 'index', kind: 'number' },
 } as const;
 export type Metric = keyof typeof metrics;
-export type CsvReading = { timestamp: string; date: string; metric: Metric; value: number; unit: string; source: 'VeSync CSV'; key: string };
+export type CsvReading = { timestamp: string; date: string; metric: Metric; value: number; unit: string; source: 'VeSync CSV'; originalUnit:string; key: string };
 export type CsvPreview = { columns: string[]; supported: Metric[]; readings: CsvReading[]; missing: number; errors: string[]; duplicateCount: number };
 
 function parseRows(input: string): string[][] {
@@ -68,7 +68,8 @@ export function parseVesyncCsv(input: string, existingKeys: ReadonlySet<string> 
    if(value===null){missing++;continue} if(value==='invalid'){errors.push(`Row ${index+2}: invalid ${metric}.`);continue}
    const key=`vesync|${date.timestamp}|${metric}|${value}`;
    if(keys.has(key)){duplicateCount++;continue} keys.add(key);
-   readings.push({...date,metric,value,unit:metrics[metric].unit,source:'VeSync CSV',key});
+   const raw=row[columns.indexOf(metric)].replace(/[\u00a0\u202f]/g,' ').trim();const suffix=raw.match(/(kg|lbs?|%)$/i)?.[1]?.toLowerCase();
+   readings.push({...date,metric,value,unit:metrics[metric].unit,source:'VeSync CSV',originalUnit:suffix||metrics[metric].unit,key});
   }
  });
  return {columns,supported,readings,missing,errors,duplicateCount};

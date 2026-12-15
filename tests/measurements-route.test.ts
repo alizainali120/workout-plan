@@ -1,0 +1,12 @@
+import {beforeEach,expect,it,vi} from 'vitest';
+import {NextRequest} from 'next/server';
+const mocks=vi.hoisted(()=>({getUser:vi.fn(),rpc:vi.fn(),from:vi.fn()}));
+vi.mock('../lib/supabase/server',()=>({createUserClient:async()=>({auth:{getUser:mocks.getUser},rpc:mocks.rpc,from:mocks.from})}));
+import {DELETE,PATCH,POST} from '../app/api/measurements/route';
+const owner='00000000-0000-4000-8000-000000000001',id='10000000-0000-4000-8000-000000000001';
+const measurement={id,observedAt:'2026-03-08T05:30:00Z',timezone:'America/Chicago',metric:'weight',value:100,unit:'lb',source:'manual'};
+const request=(method:string,body:unknown,account=owner)=>new NextRequest('https://example.com/api/measurements',{method,headers:{'content-type':'application/json','x-form-account':account},body:JSON.stringify(body)});
+beforeEach(()=>{mocks.getUser.mockReset();mocks.rpc.mockReset();mocks.from.mockReset()});
+it('refuses unauthorized and switched accounts before a write',async()=>{mocks.getUser.mockResolvedValue({data:{user:{id:owner}},error:null});mocks.rpc.mockResolvedValue({data:true,error:null});expect((await POST(request('POST',{measurement},'other'))).status).toBe(409);expect(mocks.rpc).toHaveBeenCalledTimes(1)});
+it('passes valid manual measurements to owner-checked RPC without a caller owner id',async()=>{mocks.getUser.mockResolvedValue({data:{user:{id:owner}},error:null});mocks.rpc.mockImplementation(async(name:string)=>name==='is_current_owner'?{data:true,error:null}:{data:{accepted:1,duplicates:0},error:null});const response=await POST(request('POST',{measurement}));expect(response.status).toBe(200);const args=mocks.rpc.mock.calls[1][1];expect(args.p_id).toBe(id);expect(args).not.toHaveProperty('owner_id');expect((await POST(request('POST',{measurement:{...measurement,unit:'kg'}}))).status).toBe(400)});
+it('delegates edits and deletes to owner-protected RPCs',async()=>{mocks.getUser.mockResolvedValue({data:{user:{id:owner}},error:null});mocks.rpc.mockResolvedValue({data:true,error:null});expect((await PATCH(request('PATCH',{id,value:101}))).status).toBe(200);expect(mocks.rpc).toHaveBeenCalledWith('edit_measurement',{p_id:id,p_value:101});expect((await DELETE(request('DELETE',{id}))).status).toBe(200);expect(mocks.rpc).toHaveBeenCalledWith('delete_measurement',{p_id:id})});

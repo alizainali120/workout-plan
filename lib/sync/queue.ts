@@ -34,7 +34,7 @@ export async function listPending(accountId:string):Promise<Operation[]> {
  return entries as Operation[];
 }
 async function markConflict(operation:Operation,code:string):Promise<void>{const db=await database();const tx=db.transaction(storeName,'readwrite');const completion=done(tx);const store=tx.objectStore(storeName);const key=await result(store.index('operation').getKey([operation.accountId,operation.id]));if(key!==undefined)store.put({...operation,status:'conflict',error:code},key);await completion}
-type Snapshot = {accountId:string;entityId:string;draft:unknown;tailId:string|null;dirty:boolean};
+type Snapshot = {accountId:string;entityId:string;draft:unknown;tailId:string|null;dirty:boolean;version?:number};
 function eachAccount(store:IDBObjectStore,accountId:string,visit:(cursor:IDBCursorWithValue)=>void):void {
  const request=store.index('account').openCursor(accountId);request.onsuccess=()=>{const cursor=request.result;if(cursor){visit(cursor);cursor.continue()}};
 }
@@ -46,7 +46,7 @@ async function acknowledge(operation:Operation,revision:number):Promise<void>{
  if(key!==undefined){
   revisions.put({accountId:operation.accountId,entityId:operation.entityId,revision:Math.max(revision,previous?.revision||0)});
   eachAccount(operations,operation.accountId,cursor=>{const child=cursor.value as Operation;if(child.dependsOn===operation.id)cursor.update({...child,baseRevision:revision,dependsOn:undefined})});
-  if(snapshot?.tailId===operation.id)snapshots.put({...snapshot,tailId:null});
+  if(snapshot?.tailId===operation.id)snapshots.put({...snapshot,tailId:null,version:(snapshot.version||0)+1});
   operations.delete(key);
  }
  await completion;
@@ -59,7 +59,7 @@ export async function saveDraft(accountId:string,entityId:string,draft:unknown,v
  const revision=await result(tx.objectStore('revisions').get([accountId,entityId])) as {revision:number}|undefined;
  let tailId=previous?.tailId||null;
  if(validDocument!==undefined){const op:Operation={id:crypto.randomUUID(),accountId,entityId,baseRevision:revision?.revision||null,payload:validDocument,createdAt:Date.now(),status:'pending',dependsOn:tailId||undefined};tx.objectStore(storeName).add(op);tailId=op.id}
- snapshots.put({accountId,entityId,draft,tailId,dirty:validDocument===undefined});await completion;
+ snapshots.put({accountId,entityId,draft,tailId,dirty:validDocument===undefined,version:(previous?.version||0)+1});await completion;
 }
 export async function listDrafts(accountId:string):Promise<Snapshot[]>{
  if(!accountIdValid(accountId))throw new Error('Invalid account ID.');const db=await database();const tx=db.transaction('snapshots','readonly');const completion=done(tx);const records=await result(tx.objectStore('snapshots').index('account').getAll(accountId));await completion;return records as Snapshot[];
@@ -97,7 +97,7 @@ export async function resolveConflict(accountId:string,oldId:string,newId:string
  const snapshot=await result(snapshots.get([accountId,existing.entityId])) as Snapshot|undefined;
  store.put({...existing,id:newId,baseRevision,payload,status:'pending',error:undefined},key);
  eachAccount(store,accountId,cursor=>{const child=cursor.value as Operation;if(child.dependsOn===oldId)cursor.update({...child,dependsOn:newId})});
- if(snapshot?.tailId===oldId)snapshots.put({...snapshot,tailId:newId});await completion;
+ if(snapshot?.tailId===oldId)snapshots.put({...snapshot,tailId:newId,version:(snapshot.version||0)+1});await completion;
 }
 /** Cache a verified server snapshot only when it cannot overwrite unsent local work. */
 export async function cacheRemote(accountId:string,entityId:string,revision:number,draft:unknown):Promise<boolean>{
@@ -107,6 +107,15 @@ export async function cacheRemote(accountId:string,entityId:string,revision:numb
  const previous=await result(revisions.get([accountId,entityId])) as {revision:number}|undefined;
  const pending=await result(tx.objectStore(storeName).index('account').getAll(accountId)) as Operation[];
  const safe=!existing?.dirty&&!existing?.tailId&&!pending.some(operation=>operation.entityId===entityId)&&(!previous||previous.revision<=revision);
- if(safe){snapshots.put({accountId,entityId,draft,tailId:null,dirty:false});revisions.put({accountId,entityId,revision})}
+ if(safe){snapshots.put({accountId,entityId,draft,tailId:null,dirty:false,version:(existing?.version||0)+1});revisions.put({accountId,entityId,revision})}
  await completion;return safe;
+}
+
+/** Explicitly discard this entity's pending edits only if its draft has not changed since review. */
+export async function acceptRemoteSnapshot(accountId:string,entityId:string,expectedVersion:number,revision:number,draft:unknown):Promise<void>{
+ if(!accountIdValid(accountId)||!accountIdValid(entityId)||!Number.isSafeInteger(expectedVersion)||expectedVersion<0||!Number.isSafeInteger(revision)||revision<1)throw new Error('Invalid resolution.');
+ const db=await database();const tx=db.transaction([storeName,'revisions','snapshots'],'readwrite');const completion=done(tx);const snapshots=tx.objectStore('snapshots');const snapshot=await result(snapshots.get([accountId,entityId])) as Snapshot|undefined;
+ if(!snapshot||(snapshot.version||0)!==expectedVersion){tx.abort();await completion.catch(()=>{});throw new Error('Draft changed while reviewing.')}
+ eachAccount(tx.objectStore(storeName),accountId,cursor=>{const op=cursor.value as Operation;if(op.entityId===entityId)cursor.delete()});
+ snapshots.put({accountId,entityId,draft,tailId:null,dirty:false,version:expectedVersion+1});tx.objectStore('revisions').put({accountId,entityId,revision});await completion;
 }

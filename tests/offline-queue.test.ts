@@ -29,3 +29,8 @@ it('never overwrites a dirty or pending draft with a server snapshot',async()=>{
  expect(await cacheRemote(a,entity,1,{reps:'5'})).toBe(true);await saveDraft(a,entity,{reps:'bad'});expect(await cacheRemote(a,entity,2,{reps:'6'})).toBe(false);expect((await listDrafts(a))[0].draft).toEqual({reps:'bad'});
  await saveDraft(a,entity,{reps:'8'},{reps:8});expect(await cacheRemote(a,entity,3,{reps:'7'})).toBe(false);expect((await listDrafts(a))[0].draft).toEqual({reps:'8'});
 });
+import {acceptRemoteSnapshot} from '../lib/sync/queue';
+it('accepts a server version only when the reviewed local draft has not changed',async()=>{
+ await saveDraft(a,entity,{reps:'8'},{reps:8});const reviewed=(await listDrafts(a))[0];await saveDraft(a,entity,{reps:'9'},{reps:9});await expect(acceptRemoteSnapshot(a,entity,reviewed.version||0,5,{reps:'7'})).rejects.toThrow('Draft changed');expect((await listPending(a))).toHaveLength(2);
+ const current=(await listDrafts(a))[0];await acceptRemoteSnapshot(a,entity,current.version||0,5,{reps:'7'});expect((await listPending(a))).toHaveLength(0);expect((await listDrafts(a))[0].draft).toEqual({reps:'7'});expect(await getRevision(a,entity)).toBe(5);
+});

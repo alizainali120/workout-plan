@@ -10,3 +10,10 @@ it('keeps the prescribed exercise order and working set counts',()=>{
  expect(program.Thursday.exercises.map(e=>e.sets)).toEqual([3,3,2,2,2,2,2]);
  expect(program.Saturday.exercises.map(e=>e.sets)).toEqual([3,3,2,3,2,3,2]);
 });
+it('uses the coached replacement prescriptions only for their specified sessions',()=>{
+ const goodMorning=program.Tuesday.exercises.find(e=>e.name==='Light good morning');expect(goodMorning?.alternativePrescriptions?.[0]).toMatchObject({name:'Dumbbell Romanian deadlift',sets:2,range:'8–10'});
+ const crunch=program.Saturday.exercises.find(e=>e.name==='Crunches');expect(crunch?.alternativePrescriptions?.[0]).toMatchObject({name:'Reverse crunch',sets:2,range:'8–12'});
+ expect(program.Monday.exercises.find(e=>e.name==='Crunches')?.alternativePrescriptions).toBeUndefined();
+});
+import {defaultProgramTemplate} from '../lib/program';
+it('seeds a versioned template without personal starting weights',()=>{const seed=defaultProgramTemplate();expect(seed.version).toBe(1);expect(seed.liftingMinutes).toEqual({Monday:45,Tuesday:48,Thursday:48,Saturday:45});expect(seed.coreMinutes).toEqual({Monday:8,Saturday:8,Wednesday:10});expect(JSON.stringify(seed)).not.toMatch(/starting.weight/i)});

@@ -1,3 +1,4 @@
+import {defaultProgramTemplate} from '../lib/program.ts';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,args:['--no-sandbox']});
@@ -5,6 +6,8 @@ const account='00000000-0000-4000-8000-000000000001';
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  let signedIn=false,revision=0,session=null,loseNext=false;const receipts=new Map();let failedId=null;
+ await page.route('**/api/program-template',async route=>route.fulfill({status:200,json:{accountId:account,program:defaultProgramTemplate()}}));
+ await page.route('**/api/seed-program',async route=>route.fulfill({status:200,json:{status:'ready'}}));
  await page.route('**/api/owner-login',async route=>{signedIn=true;await route.fulfill({status:200,json:{status:'signed_in'}})});
  await page.route('**/api/owner-logout',async route=>{signedIn=false;await route.fulfill({status:200,json:{status:'signed_out'}})});
  await page.route('**/api/session-operation**',async route=>{

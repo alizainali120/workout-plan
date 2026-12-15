@@ -1,5 +1,5 @@
 /** Parsing only. No endpoint or persistence is wired to this module. */
-export type HealthReading = { metric:'weight'|'body_fat'|'steps'|'sleep'; observedAt:string; localDate:string; originalTimestamp:string; source:string|null; unit:'lb'|'%'|'count'|'hr'; value:number; identity:string; kind:'sample'|'daily' };
+export type HealthReading = { metric:'weight'|'body_fat'|'steps'|'sleep'; observedAt:string; localDate:string; originalTimestamp:string; source:string|null; sourceId:string|null; originalUnit:string; unit:'lb'|'%'|'count'|'hr'; value:number; identity:string; kind:'sample'|'daily' };
 export type HealthParseResult={readings:HealthReading[];skipped:number;errors:string[]};
 type JsonObject=Record<string,unknown>;
 const object=(value:unknown):value is JsonObject=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -34,10 +34,10 @@ export function parseHealthExport(input:unknown,settings:{timezone:string;mode:'
    else if(name==='step_count'){kind='steps';unit='count';if(units!=='count'||!Number.isInteger(qty)){errors.push('unsupported_unit_or_value');continue}}
    else {kind='sleep';unit='hr';if(!['hr','h'].includes(units)||qty>24){errors.push('unsupported_unit_or_value');continue}}
    // Summary identity is metric/day, never source: overlapping device totals must not be added.
-   const dayKey=`${kind}|${date.date}`;if(settings.mode==='daily'&&dailySeen.has(dayKey)){errors.push('duplicate_daily_summary');continue}dailySeen.add(dayKey);
+   const dayKey=JSON.stringify([kind,date.date]);if(settings.mode==='daily'&&dailySeen.has(dayKey)){errors.push('duplicate_daily_summary');continue}dailySeen.add(dayKey);
    const sourceId=typeof item.id==='string'&&item.id.trim()?item.id.trim():null;
-   const identity=settings.mode==='daily'?dayKey:sourceId?`${kind}|id|${sourceId}`:`${kind}|${date.iso}|${source||''}|${value.toFixed(6)}`;
-   readings.push({metric:kind,observedAt:date.iso,localDate:date.date,originalTimestamp:date.original,source,unit,value,identity,kind:settings.mode==='daily'?'daily':'sample'});
+   const identity=settings.mode==='daily'?dayKey:sourceId?JSON.stringify([kind,'id',sourceId]):JSON.stringify([kind,date.iso,source||'',value.toFixed(6)]);
+   readings.push({metric:kind,observedAt:date.iso,localDate:date.date,originalTimestamp:date.original,source,sourceId,originalUnit:metric.units,unit,value,identity,kind:settings.mode==='daily'?'daily':'sample'});
   }
  }
  return {readings,skipped,errors};

@@ -11,7 +11,7 @@ export async function saveSession(accountId:string,session:LocalSession,timezone
 }
 export async function syncSessions(accountId:string){return drain(accountId,sendSessionOperation)}
 /** Fetch all pages before caching any: malformed or cross-account responses cannot replace local work. */
-export async function refreshSessions(accountId:string){
+export async function fetchRemoteSessions(accountId:string){
  const records:ReturnType<typeof sessionFromCloud>[]=[];let page=0;
  for(;;){
   const response=await fetch(`/api/session-operation?page=${page}`,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw new Error('refresh_failed');
@@ -21,6 +21,10 @@ export async function refreshSessions(accountId:string){
   if(data.nextPage===null)break;
   if(data.nextPage!==page+1||page>=9999)throw new Error('invalid_refresh_response');page++;
  }
- let protectedDrafts=0;for(const record of records)if(!await cacheRemote(accountId,record.session.id,record.revision,record.session))protectedDrafts++;
+ return records;
+}
+/** Never replace dirty drafts or pending operations during a refresh. */
+export async function refreshSessions(accountId:string){
+ const records=await fetchRemoteSessions(accountId);let protectedDrafts=0;for(const record of records)if(!await cacheRemote(accountId,record.session.id,record.revision,record.session))protectedDrafts++;
  return {drafts:await listDrafts(accountId),pending:(await listPending(accountId)).length,protectedDrafts};
 }
