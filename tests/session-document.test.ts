@@ -1,0 +1,8 @@
+import {expect,it} from 'vitest';
+import {sessionDocument} from '../lib/sync/session-document';
+const set={weight:'100',reps:'8',rir:'2',done:true};const entry={name:'Synthetic',equipment:'Machine',setting:'3',notes:'',skipped:false,exercise:{name:'Synthetic',sets:1,range:'6–8',rest:'90 s',substitute:''},sets:[set]};
+const session={id:'10000000-0000-4000-8000-000000000001',date:'2026-12-15',day:'Tuesday',title:'Lower A',entries:[entry],ended:true,trainer:false,timerEnd:Date.parse('2026-12-15T12:00:00Z'),cardio:'20',pace:'',incline:'4'};
+it('snapshots session data and preserves absolute timer',()=>{const value=sessionDocument(session,'America/Chicago');expect(value.status).toBe('completed');expect(value.prescription.entries?.[0].sets[0].reps).toBe('8');expect(value.rest_end_at).toBe('2026-12-15T12:00:00.000Z')});
+it('marks an ended incomplete session as abandoned and rejects invalid sets',()=>{expect(sessionDocument({...session,entries:[{...entry,sets:[{...set,done:false}]}]},'America/Chicago').status).toBe('abandoned');expect(()=>sessionDocument({...session,entries:[{...entry,sets:[{...set,weight:'-1'}]}]},'America/Chicago')).toThrow()});
+import {sessionFromCloud} from '../lib/sync/session-document';
+it('round-trips snapshots and rejects incomplete cloud data',()=>{const document=sessionDocument(session,'America/Chicago');const row={id:session.id,...document,rest_end_at:document.rest_end_at||null,revision:2};const restored=sessionFromCloud(row);expect(restored.revision).toBe(2);expect(restored.session.entries).toEqual(session.entries);expect(restored.session.timerEnd).toBe(session.timerEnd);expect(()=>sessionFromCloud({...row,prescription:{title:'incomplete'}})).toThrow('incomplete_session_snapshot')});

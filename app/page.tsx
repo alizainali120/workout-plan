@@ -1,2 +1,3 @@
 import Tracker from './tracker';
-export default function Page() { return <Tracker />; }
+import CloudGate from './cloud-gate';
+export default function Page() { return process.env.NEXT_PUBLIC_CLOUD_ENABLED === 'true' ? <CloudGate /> : <Tracker />; }

@@ -1,0 +1,11 @@
+import 'fake-indexeddb/auto';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {clearAccount,listPending,listDrafts} from '../lib/sync/queue';
+import {refreshSessions,saveSession,syncSessions} from '../lib/sync/session-repository';
+const account='00000000-0000-4000-8000-000000000001',id='10000000-0000-4000-8000-000000000001';
+const entry={name:'Lift',equipment:'Machine',setting:'',notes:'',skipped:false,exercise:{name:'Lift',sets:1,range:'6–8',rest:'90 s',substitute:''},sets:[{weight:'50',reps:'8',rir:'2',done:true}]};
+const session={id,date:'2026-12-15',day:'Tuesday',title:'Lower A',entries:[entry],ended:false,trainer:false,timerEnd:null,cardio:'',pace:'',incline:''};
+beforeEach(async()=>{await clearAccount(account)});afterEach(()=>vi.unstubAllGlobals());
+it('retains an invalid draft without sending it',async()=>{expect(await saveSession(account,{...session,entries:[{...entry,sets:[{...entry.sets[0],weight:'bad'}]}]},'America/Chicago')).toBe('needs_attention');expect((await listDrafts(account))[0].dirty).toBe(true);expect(await listPending(account)).toHaveLength(0)});
+it('replays a real request using the stable operation ID and stores the receipt',async()=>{expect(await saveSession(account,session,'America/Chicago')).toBe('pending');const id=(await listPending(account))[0].id;const mock=vi.fn(async()=>new Response(JSON.stringify({status:'applied',revision:1}),{status:200}));vi.stubGlobal('fetch',mock);expect((await syncSessions(account)).pending).toBe(0);const [,options]=mock.mock.calls[0] as unknown as [string,RequestInit];expect(JSON.parse(options.body as string).operationId).toBe(id)});
+it('rejects a different account response before replacing local drafts',async()=>{await saveSession(account,session,'America/Chicago');vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({accountId:'different',sessions:[],nextPage:null}),{status:200})));await expect(refreshSessions(account)).rejects.toThrow('invalid_refresh_response');expect((await listDrafts(account))[0].draft).toEqual(session)});

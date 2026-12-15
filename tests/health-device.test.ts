@@ -1,0 +1,10 @@
+import {beforeEach,expect,it,vi} from 'vitest';
+import {NextRequest} from 'next/server';
+import {createHash} from 'node:crypto';
+const mocks=vi.hoisted(()=>({getUser:vi.fn(),rpc:vi.fn()}));
+vi.mock('../lib/supabase/server',()=>({createUserClient:async()=>({auth:{getUser:mocks.getUser},rpc:mocks.rpc})}));
+import {GET,POST} from '../app/api/health-device/route';
+const req=(action:string)=>new NextRequest('https://example.com/api/health-device',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action})});
+beforeEach(()=>{mocks.getUser.mockReset();mocks.rpc.mockReset()});
+it('rejects anonymous or non-owner token operations',async()=>{mocks.getUser.mockResolvedValue({data:{user:null},error:null});expect((await POST(req('rotate'))).status).toBe(401);expect(mocks.rpc).not.toHaveBeenCalled();mocks.getUser.mockResolvedValue({data:{user:{id:'other'}},error:null});mocks.rpc.mockResolvedValue({data:null,error:{code:'42501'}});expect((await GET()).status).toBe(403)});
+it('returns a random token once and stores only its SHA-256 hash',async()=>{mocks.getUser.mockResolvedValue({data:{user:{id:'owner'}},error:null});mocks.rpc.mockResolvedValue({data:'synthetic-id',error:null});const response=await POST(req('rotate'));const body=await response.json();expect(response.headers.get('cache-control')).toBe('no-store');expect(body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);expect(mocks.rpc).toHaveBeenCalledWith('rotate_health_device_token',{p_hash:createHash('sha256').update(body.token).digest('hex')});expect(JSON.stringify(mocks.rpc.mock.calls)).not.toContain(body.token)});

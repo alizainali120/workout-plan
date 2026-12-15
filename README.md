@@ -14,7 +14,7 @@ HTTP Basic authentication is available as an additional server-side gate. Set `B
 
 ## Database work in progress
 
-A local migration defines owner-only workout and measurement tables. `npm test` exercises its policies with embedded Postgres and synthetic accounts. It has not been tested or applied to a Supabase project, no owner is provisioned, and the app does not use these tables. Do not apply it to production yet. Docker was unavailable for local Supabase integration tests.
+A local migration defines owner-only workout and measurement tables. `npm test` exercises its policies with embedded Postgres and synthetic accounts. It has not been tested or applied to a Supabase project, no owner is provisioned, and the app does not use these tables. An experimental, feature-gated session sync path and a Health Auto Export JSON parser have local synthetic tests. Leave NEXT_PUBLIC_CLOUD_ENABLED unset: cloud sync and owner setup are not yet production-ready. There is no Health Auto Export ingestion endpoint. Do not apply it to production yet. Docker was unavailable for local Supabase integration tests.
 
 ## Remaining before deployment
 

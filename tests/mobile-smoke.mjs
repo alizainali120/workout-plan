@@ -10,11 +10,15 @@ try {
   const select=page.getByLabel('Choose a session');
   await select.selectOption('Monday');
   await page.getByRole('button',{name:'Start',exact:true}).click();
+  await page.getByLabel('Warm-up 1 reps').fill('5');
+  await page.getByLabel('Complete warm-up 1').click();
   await page.getByLabel('Set 1 reps').fill('8');
   await page.getByLabel('Complete set 1').click();
   await page.reload();
-  await page.getByRole('button',{name:'Resume session →'}).click();
+  await page.getByRole('button',{name:'Resume Upper A →'}).click();
   assert.equal(await page.getByLabel('Set 1 reps').inputValue(),'8');
+  assert.equal(await page.getByLabel('Warm-up 1 reps').inputValue(),'5');
+  await page.getByLabel('Undo warm-up 1').waitFor();
   await page.getByLabel('Undo set 1').waitFor();
   const timer=await page.locator('.timer strong').textContent();
   assert.notEqual(timer,'0:00');
