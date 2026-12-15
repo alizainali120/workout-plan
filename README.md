@@ -1,12 +1,16 @@
 # Form fitness tracker — unfinished local preview
 
-This repository currently contains a local-only workout logger. It is **not ready to deploy or use for private health data**. Production builds intentionally show a setup-incomplete screen: owner authentication, server-side persistence and access control have not been implemented. Local data is stored in browser localStorage and is not synced or backed up.
+This repository currently contains a local-only workout logger. It is **not ready to deploy or use for private health data**. Production builds intentionally show a setup-incomplete screen: server-side persistence and access control have not been implemented. Local data is stored in browser localStorage and is not synced or backed up.
 
 ## Run locally
 
 Use Node 20.9 or newer. Run `npm install`, then `npm run dev` and open http://localhost:3000. Use synthetic data only. Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` for checks.
 
 The four lifting templates and recovery guidance are included. Session data snapshots the exercise prescription, and the rest timer uses an absolute end time. A session can be resumed on this browser. The previous-load placeholder is only a suggestion and is not saved until entered.
+
+## Single-owner password gate
+
+HTTP Basic authentication is available as an additional server-side gate. Set `BASIC_AUTH_USERNAME` (no colon) and a long, randomly generated `BASIC_AUTH_PASSWORD` in `.env.local` for a local test, or as server-only environment variables in Vercel for each intended environment. Do not use a `NEXT_PUBLIC_` prefix or commit credentials. The gate fails closed in production if either variable is missing. In development only, leaving both unset disables the gate. Use HTTPS outside localhost; HTTP Basic sends the credentials with each request and browsers may retain them. There is no reliable in-app sign-out, account recovery or built-in distributed rate limiting. This gate does not replace Supabase owner authorization, RLS, or the still-unimplemented private data store. It also currently protects every route; the future Health Auto Export endpoint will need its own separately verified bearer-token route before it can work.
 
 ## Remaining before deployment
 
