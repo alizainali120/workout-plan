@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { validBasicAuthorization } from './lib/basic-auth';
+import { createSession, SESSION_MAX_AGE, validBasicAuthorization, validSession } from './lib/basic-auth';
 
 export function proxy(request: NextRequest) {
   const username = process.env.BASIC_AUTH_USERNAME;
@@ -9,7 +9,8 @@ export function proxy(request: NextRequest) {
     if (process.env.NODE_ENV === 'development' && !username && !password) return NextResponse.next();
     return new NextResponse('Authentication is not configured.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
-  if (!validBasicAuthorization(request.headers.get('authorization'), username, password)) {
+  const authenticated = validBasicAuthorization(request.headers.get('authorization'), username, password);
+  if (!authenticated && !validSession(request.cookies.get('form_session')?.value, username, password)) {
     return new NextResponse('Authentication required.', {
       status: 401,
       headers: { 'WWW-Authenticate': 'Basic realm="Form", charset="UTF-8"', 'Cache-Control': 'no-store' },
@@ -17,5 +18,6 @@ export function proxy(request: NextRequest) {
   }
   const response = NextResponse.next();
   response.headers.set('Cache-Control', 'private, no-store');
+  if (authenticated) response.cookies.set('form_session', createSession(username, password), {httpOnly:true, secure:process.env.NODE_ENV !== 'development', sameSite:'lax', path:'/', maxAge:SESSION_MAX_AGE});
   return response;
 }
