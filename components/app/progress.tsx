@@ -9,12 +9,6 @@ import { TRACKED_LIFTS } from '@/lib/program/data';
 import { cn } from '@/lib/utils';
 import { fmt, topSetSeries } from '@/lib/workout';
 
-const RANGES = [
-  { id: '30', label: '30D', days: 30 },
-  { id: '90', label: '90D', days: 90 },
-  { id: 'all', label: 'All', days: 10_000 },
-] as const;
-
 const axis = { stroke: 'var(--muted-foreground)', fontSize: 11, tickLine: false, axisLine: false } as const;
 const tooltipStyle = {
   contentStyle: { background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 12, fontSize: 12 },
@@ -26,31 +20,20 @@ export function Progress() {
   const data = useData();
   const tz = data.settings.timezone;
   const today = todayIn(tz);
-  const [range, setRange] = useState<(typeof RANGES)[number]['id']>('90');
-  const from = addDays(today, -RANGES.find((r) => r.id === range)!.days);
+  // Weight shows the last 90 days; waist and lifts show everything.
+  const from = addDays(today, -90);
 
   const weights = rollingAverage(dailyWeights(data.measurements, tz)).filter((p) => p.date >= from);
   const waist = data.measurements
     .filter((m) => m.waist_in !== null)
     .map((m) => ({ date: localDateOf(m.measured_at, tz), waist: Number(m.waist_in) }))
-    .filter((p) => p.date >= from)
     .sort((a, b) => a.date.localeCompare(b.date));
   const activity = [...data.activity].filter((a) => a.date >= addDays(today, -14)).sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <div className="space-y-4">
-      <header className="flex items-end justify-between pt-1">
-        <h1 className="text-[28px] font-bold tracking-tight">Progress</h1>
-        <div className="flex rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Range">
-          {RANGES.map((r) => (
-            <button key={r.id} type="button" role="radio" aria-checked={range === r.id} onClick={() => setRange(r.id)}
-              className={cn('h-8 rounded-lg px-3 text-xs font-semibold', range === r.id ? 'bg-background text-foreground' : 'text-muted-foreground')}>
-              {r.label}
-            </button>
-          ))}
-        </div>
-      </header>
-      <Card title="Body weight" subtitle="Line is the 7-day average">
+      <h1 className="pt-1 text-[28px] font-bold tracking-tight">Progress</h1>
+      <Card title="Body weight" subtitle="Last 90 days · line is the 7-day average">
         {weights.length ? (
           <ResponsiveContainer width="100%" height={200}>
             <ComposedChart data={weights} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
@@ -83,7 +66,7 @@ export function Progress() {
       <Card title="Main lifts" subtitle="Heaviest set each session">
         <div className="grid grid-cols-2 gap-2">
           {TRACKED_LIFTS.map((t) => (
-            <MiniLine key={t.key} title={t.label} data={topSetSeries(data, t.exerciseIds).filter((p) => p.date >= from)} dataKey="weight" color="var(--chart-1)" unit=" lb" />
+            <MiniLine key={t.key} title={t.label} data={topSetSeries(data, t.exerciseIds)} dataKey="weight" color="var(--chart-1)" unit=" lb" />
           ))}
         </div>
       </Card>
