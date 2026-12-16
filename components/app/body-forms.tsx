@@ -28,7 +28,7 @@ export function MondayCheckForm({ onSaved }: { onSaved?(): void }) {
     });
     setWaist('');
     setWeight('');
-    toast.success('Monday check saved');
+    toast.success('Saved');
     onSaved?.();
   };
 
@@ -44,8 +44,7 @@ export function MondayCheckForm({ onSaved }: { onSaved?(): void }) {
           <Input id="weight" inputMode="decimal" type="number" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} className="h-12 rounded-xl text-lg" />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">Relaxed, after a normal exhale, tape level.</p>
-      <button type="button" onClick={save} className="h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">Save</button>
+            <button type="button" onClick={save} className="h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">Save</button>
     </div>
   );
 }

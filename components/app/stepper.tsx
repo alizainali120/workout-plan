@@ -24,7 +24,7 @@ export function Stepper({ value, step, onChange, label, suffix, min = 0, max = 2
         aria-label={`Decrease ${label}`}
         disabled={disabled}
         onClick={() => onChange(clamp((value ?? 0) - step))}
-        className="grid size-11 shrink-0 place-items-center rounded-2xl text-muted-foreground active:bg-accent"
+        className="grid h-11 w-8 shrink-0 place-items-center rounded-2xl text-muted-foreground active:bg-accent"
       >
         <Minus className="size-4" />
       </button>
@@ -38,7 +38,7 @@ export function Stepper({ value, step, onChange, label, suffix, min = 0, max = 2
           disabled={disabled}
           onChange={(e) => onChange(e.target.value === '' ? null : clamp(Number(e.target.value)))}
           onFocus={(e) => e.target.select()}
-          className="tabular w-full min-w-0 bg-transparent text-center text-2xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground"
+          className="tabular w-full min-w-0 appearance-none bg-transparent text-center text-xl font-semibold tracking-tight outline-none placeholder:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         {suffix ? <span className="-ml-1 pr-1 text-xs text-muted-foreground">{suffix}</span> : null}
       </label>
@@ -47,7 +47,7 @@ export function Stepper({ value, step, onChange, label, suffix, min = 0, max = 2
         aria-label={`Increase ${label}`}
         disabled={disabled}
         onClick={() => onChange(clamp((value ?? 0) + step))}
-        className="grid size-11 shrink-0 place-items-center rounded-2xl text-muted-foreground active:bg-accent"
+        className="grid h-11 w-8 shrink-0 place-items-center rounded-2xl text-muted-foreground active:bg-accent"
       >
         <Plus className="size-4" />
       </button>

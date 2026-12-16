@@ -1,24 +1,22 @@
 'use client';
 import { useState } from 'react';
-import { Check, Flag, Moon, Sparkles, Trash2, UserRound } from 'lucide-react';
+import { Check, Moon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { useData, useStore } from '@/lib/data/store';
 import type { SessionRecord } from '@/lib/data/types';
-import { WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, isoWeekday, mondayOf, todayIn } from '@/lib/dates';
-import { ABS_ALTERNATES } from '@/lib/program/data';
+import { WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, daysBetween, isoWeekday, localDateOf, mondayOf, todayIn } from '@/lib/dates';
 import { finishersFor, isLiftDay, newThisWeek, programWeek, slotsFor } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
-import { fmt, prefillFor, sessionCounts } from '@/lib/workout';
+import { fmt, prefillFor, sessionCounts, weekProgress } from '@/lib/workout';
+import { MondayCheckForm } from './body-forms';
 import { ExerciseCard } from './exercise-card';
 
 export function Today() {
   const data = useData();
   const store = useStore();
   const { settings, program } = data;
-  const today = todayIn(settings.timezone);
+  const tz = settings.timezone;
+  const today = todayIn(tz);
   const week = programWeek(today, settings.program_start_date);
   const [weekday, setWeekday] = useState(() => {
     // Resume today's unfinished session even if it is another day's workout.
@@ -38,17 +36,26 @@ export function Today() {
   const slots = slotsFor(program, weekday, week, { delayed_swaps: settings.delayed_swaps, low_recovery_mode: sessionLow });
   const sessionSets = session ? data.sets.filter((s) => s.session_id === session.id) : [];
   const finishers = finishersFor(day, week, sessionLow, settings.delayed_swaps);
+  const extras: Item[] = [...day.abs_json.map((a) => ({ id: a.id, title: a.label })), ...finishers];
   const changes = newThisWeek(week, settings.delayed_swaps);
   const firstOpen = slots.find((sl) => sessionSets.filter((s) => s.program_exercise_id === sl.id).length < sl.sets)?.id ?? null;
   const activeSlot = openSlot === null ? firstOpen : openSlot;
 
-  const start = () => {
+  const progress = weekProgress(data, today);
+  const daysToTrip = daysBetween(today, settings.trip_start);
+  const showMondayCheck =
+    isoWeekday(today) === 1 && !data.measurements.some((m) => m.source === 'manual' && localDateOf(m.measured_at, tz) === today);
+
+  const newSession = (patch: Partial<SessionRecord> = {}): SessionRecord => {
     const now = new Date().toISOString();
-    const s: SessionRecord = {
+    return {
       id: crypto.randomUUID(), date: today, program_day_id: weekday, program_week: week || 1, started_at: now, finished_at: null,
-      is_trainer_session: false, low_recovery: low, notes: '', checklist: {}, updated_at: now,
+      is_trainer_session: false, low_recovery: low, notes: '', checklist: {}, updated_at: now, ...patch,
     };
-    store.saveSession(s, []);
+  };
+
+  const start = () => {
+    store.saveSession(newSession(), []);
     setOpenSlot(null);
   };
 
@@ -57,27 +64,13 @@ export function Today() {
   };
 
   const toggleItem = (id: string) => {
-    if (!session) {
-      // Cardio and rest days: ticking the item records the day.
-      const now = new Date().toISOString();
-      store.saveSession({
-        id: crypto.randomUUID(), date: today, program_day_id: weekday, program_week: week || 1, started_at: now, finished_at: now,
-        is_trainer_session: false, low_recovery: low, notes: '', checklist: { [id]: true }, updated_at: now,
-      }, []);
-      return;
-    }
+    // On cardio and rest days, ticking an item records the day.
+    if (!session) return store.saveSession(newSession({ finished_at: new Date().toISOString(), checklist: { [id]: true } }), []);
     update({ checklist: { ...session.checklist, [id]: !session.checklist[id] } });
   };
 
-  const missingTracked = slots.filter((sl) => program.exercises[sl.exercise_id].is_tracked && !sessionSets.some((s) => s.program_exercise_id === sl.id));
-
   const finish = () => {
     if (!session) return;
-    if (missingTracked.length && !session.is_trainer_session) {
-      toast.error(`Log your top set for ${program.exercises[missingTracked[0].exercise_id].name} first.`);
-      setOpenSlot(missingTracked[0].id);
-      return;
-    }
     update({ finished_at: new Date().toISOString() });
     for (const sl of slots) localStorage.removeItem(`draft:${session.id}:${sl.id}`);
     toast.success('Workout saved');
@@ -90,40 +83,52 @@ export function Today() {
     setConfirmDiscard(false);
   };
 
+  const title = liftDay || day.kind !== 'lift' ? day.name : 'Rest day';
+  const minutes = session?.finished_at ? Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60000) : 0;
+
   return (
     <div className="space-y-4">
-      <header className="space-y-3">
-        <div className="flex items-end justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">
-              {weekday === isoWeekday(today) ? 'Today' : WEEKDAY_NAMES[weekday]} · {week === 0 ? 'Starts ' + new Date(settings.program_start_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : `Week ${week}`}
-            </p>
-            <h1 className="text-[28px] font-bold leading-tight tracking-tight">{liftDay || day.kind !== 'lift' ? day.name : 'Rest (low-recovery week)'}</h1>
-          </div>
-          {low ? <Badge variant="secondary">Low recovery</Badge> : null}
-        </div>
+      <header className="space-y-3 pt-1">
+        <p className="tabular text-sm font-medium text-muted-foreground">
+          {week === 0 ? 'Program starts soon' : `Week ${week}`} · {progress.done}/{progress.planned} this week
+          {daysToTrip > 0 ? ` · ${daysToTrip} days to trip` : ''}
+        </p>
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight">
+          {weekday === isoWeekday(today) ? '' : `${WEEKDAY_NAMES[weekday]}: `}{title}
+        </h1>
         <DayPicker today={today} selected={weekday} onSelect={(d) => { setWeekday(d); setOpenSlot(null); }} />
       </header>
 
-      {changes.length > 0 ? (
-        <div className="space-y-2">
-          {changes.map((c) => (
-            <div key={c.key} className="rounded-3xl border border-primary/30 bg-primary/10 p-4">
-              <p className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles className="size-4" /> New this week</p>
-              <p className="mt-1 font-semibold">{c.title}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{c.cue}</p>
-            </div>
-          ))}
-        </div>
+      {showMondayCheck && weekday === isoWeekday(today) ? (
+        <section className="rounded-3xl border border-primary/30 bg-card p-4">
+          <p className="mb-3 font-semibold">Monday weigh-in</p>
+          <MondayCheckForm />
+        </section>
       ) : null}
 
+      {changes.map((c) => (
+        <p key={c.key} className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+          <span className="font-semibold text-primary">New this week:</span> {c.title}
+        </p>
+      ))}
+
       {!liftDay ? (
-        <RecoveryCard title={day.kind === 'lift' ? 'Low-recovery week: rest, or pick Mon, Tue or Thu.' : day.name} items={finishers} checked={session?.checklist ?? {}} onToggle={toggleItem} />
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 rounded-3xl border border-border bg-card p-5">
+            <Moon className="size-6 shrink-0 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">{low && day.kind === 'lift' ? 'Lighter week: rest today, or lift on Mon, Tue or Thu.' : 'Recovery day. A walk is a bonus.'}</p>
+          </div>
+          {finishers.length > 0 ? <Checklist title="Optional" items={finishers} checked={session?.checklist ?? {}} onToggle={toggleItem} /> : null}
+        </div>
       ) : !session ? (
         planPreview()
       ) : (
         <>
-          {session.finished_at ? <FinishedCard session={session} slots={slots} /> : null}
+          {session.finished_at ? (
+            <p className="flex items-center gap-2 rounded-2xl bg-primary/10 px-4 py-3 font-semibold text-primary">
+              <Check className="size-5" /> Workout done{minutes > 0 && minutes < 300 ? ` · ${minutes} min` : ''}
+            </p>
+          ) : null}
           <div className="space-y-3">
             {slots.map((slot) => (
               <ExerciseCard
@@ -132,7 +137,6 @@ export function Today() {
                 slot={slot}
                 sets={sessionSets.filter((s) => s.program_exercise_id === slot.id)}
                 open={activeSlot === slot.id}
-                locked={false}
                 onToggle={() => setOpenSlot(activeSlot === slot.id ? '' : slot.id)}
                 onDone={() => {
                   const next = slots[slots.indexOf(slot) + 1];
@@ -142,28 +146,11 @@ export function Today() {
             ))}
           </div>
 
-          {day.abs_json.length > 0 ? (
-            <Checklist title="Abs · 8–10 min" note={ABS_ALTERNATES[weekday]} items={day.abs_json.map((a) => ({ id: a.id, title: a.label }))} checked={session.checklist} onToggle={toggleItem} />
-          ) : null}
-          {finishers.length > 0 ? <Checklist title="Finisher" items={finishers} checked={session.checklist} onToggle={toggleItem} /> : null}
-
-          <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
-            <label className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 font-medium"><UserRound className="size-4 text-muted-foreground" /> Trainer-led session</span>
-              <Switch checked={session.is_trainer_session} onCheckedChange={(v) => update({ is_trainer_session: v })} aria-label="Trainer-led session" />
-            </label>
-            {session.is_trainer_session ? <p className="text-xs text-muted-foreground">Counts as today&apos;s session. Tracked lifts are optional.</p> : null}
-            <Textarea
-              placeholder="Notes (optional)"
-              defaultValue={session.notes}
-              onBlur={(e) => e.target.value !== session.notes && update({ notes: e.target.value })}
-              className="min-h-20 rounded-2xl text-base"
-            />
-          </section>
+          {extras.length > 0 ? <Checklist title="Abs and cardio" items={extras} checked={session.checklist} onToggle={toggleItem} /> : null}
 
           {!session.finished_at ? (
-            <button type="button" onClick={finish} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-semibold text-primary-foreground active:opacity-90">
-              <Flag className="size-5" /> Finish workout
+            <button type="button" onClick={finish} className="h-14 w-full rounded-2xl bg-primary text-lg font-semibold text-primary-foreground active:opacity-90">
+              Finish workout
             </button>
           ) : (
             <button type="button" onClick={() => update({ finished_at: null })} className="h-12 w-full rounded-2xl border border-border text-sm font-medium text-muted-foreground active:bg-accent">
@@ -183,19 +170,18 @@ export function Today() {
   );
 
   function planPreview() {
-    const list = slots;
     const done = data.sessions.find((s) => s.date !== today && s.program_day_id === weekday && s.date >= mondayOf(today) && sessionCounts(s, data.sets));
     return (
       <div className="space-y-3">
         {done ? <p className="rounded-2xl bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">Already done this week on {WEEKDAY_NAMES[isoWeekday(done.date)]}.</p> : null}
         <section className="divide-y divide-border rounded-3xl border border-border bg-card">
-          {list.map((slot) => {
+          {slots.map((slot) => {
             const ex = program.exercises[slot.exercise_id];
             const p = prefillFor(data, slot, ex);
             return (
               <div key={slot.id} className="flex items-center gap-3 px-4 py-3.5">
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 truncate font-medium">{ex.name}{ex.is_tracked ? <span className="text-primary">★</span> : null}</p>
+                  <p className="truncate font-medium">{ex.name}</p>
                   <p className="tabular text-sm text-muted-foreground">{slot.sets} × {slot.rep_min === slot.rep_max ? slot.rep_min : `${slot.rep_min}–${slot.rep_max}`}</p>
                 </div>
                 <p className="tabular text-right text-lg font-semibold">
@@ -206,10 +192,9 @@ export function Today() {
             );
           })}
         </section>
-        <button type="button" onClick={start} className="h-14 w-full rounded-2xl bg-primary text-lg font-semibold text-primary-foreground shadow-[0_8px_30px_-10px] shadow-primary/50 active:opacity-90">
+        <button type="button" onClick={start} className="h-14 w-full rounded-2xl bg-primary text-lg font-semibold text-primary-foreground active:opacity-90">
           Start workout
         </button>
-        <p className="text-center text-xs text-muted-foreground">5 min warm-up · ~40 min lifting · abs · finisher. Stop each set with about 2 reps left.</p>
       </div>
     );
   }
@@ -248,13 +233,10 @@ function DayPicker({ today, selected, onSelect }: { today: string; selected: num
 
 type Item = { id: string; title: string; detail?: string; optional?: boolean };
 
-function Checklist({ title, note, items, checked, onToggle }: { title: string; note?: string; items: Item[]; checked: Record<string, boolean>; onToggle(id: string): void }) {
+function Checklist({ title, items, checked, onToggle }: { title: string; items: Item[]; checked: Record<string, boolean>; onToggle(id: string): void }) {
   return (
     <section className="rounded-3xl border border-border bg-card p-2">
-      <div className="px-3 pb-1 pt-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-        {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
-      </div>
+      <h2 className="px-3 pb-1 pt-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
       {items.map((it) => (
         <button key={it.id} type="button" onClick={() => onToggle(it.id)} aria-pressed={!!checked[it.id]} className="flex w-full items-start gap-3 rounded-2xl p-3 text-left active:bg-accent">
           <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border', checked[it.id] ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40')}>
@@ -266,51 +248,6 @@ function Checklist({ title, note, items, checked, onToggle }: { title: string; n
           </span>
         </button>
       ))}
-    </section>
-  );
-}
-
-function RecoveryCard({ title, items, checked, onToggle }: { title: string; items: Item[]; checked: Record<string, boolean>; onToggle(id: string): void }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3 rounded-3xl border border-border bg-card p-5">
-        <div className="grid size-12 place-items-center rounded-2xl bg-secondary"><Moon className="size-6 text-muted-foreground" /></div>
-        <div>
-          <p className="font-semibold">{title}</p>
-          <p className="text-sm text-muted-foreground">Recovery counts. Walk if you feel like it.</p>
-        </div>
-      </div>
-      {items.length > 0 ? <Checklist title="Optional" items={items} checked={checked} onToggle={onToggle} /> : null}
-    </div>
-  );
-}
-
-function FinishedCard({ session, slots }: { session: SessionRecord; slots: ReturnType<typeof slotsFor> }) {
-  const data = useData();
-  const minutes = session.finished_at ? Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60000) : 0;
-  const next = slots
-    .map((slot) => {
-      const performed = data.sets.find((s) => s.session_id === session.id && s.program_exercise_id === slot.id)?.performed_exercise_id ?? slot.exercise_id;
-      const ex = data.program.exercises[performed];
-      const p = prefillFor(data, slot, ex); // includes this session as "last"
-      return { ex, p };
-    })
-    .filter((x) => x.p.suggestion.kind === 'increase' || x.p.suggestion.kind === 'decrease');
-  return (
-    <section className="rounded-3xl border border-primary/30 bg-primary/10 p-4">
-      <p className="flex items-center gap-2 font-semibold text-primary"><Check className="size-5" /> Workout done{minutes > 0 && minutes < 300 ? ` · ${minutes} min` : ''}</p>
-      {next.length ? (
-        <ul className="mt-2 space-y-1 text-sm">
-          {next.map(({ ex, p }) => (
-            <li key={ex.id} className="tabular">
-              <span className="text-muted-foreground">Next {ex.name}:</span> {fmt(p.suggestion.weight_lb)} lb × {p.suggestion.reps}
-              {p.suggestion.kind === 'increase' ? ' ↑' : ' ↓'}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-1 text-sm text-muted-foreground">Same weights next time. Add reps toward the top of each range.</p>
-      )}
     </section>
   );
 }

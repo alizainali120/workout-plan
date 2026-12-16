@@ -1,15 +1,13 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Copy, FileUp, HeartPulse, LogOut, RefreshCw } from 'lucide-react';
+import { ChevronDown, Copy, FileUp, LogOut, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useData, useStore } from '@/lib/data/store';
-import { formatShortDate, todayIn } from '@/lib/dates';
+import { formatShortDate } from '@/lib/dates';
 import { parseScaleCsv, type ParseResult } from '@/lib/import/scale-csv';
-import { SCHEDULED_CHANGES } from '@/lib/program/data';
-import { programWeek } from '@/lib/program/schedule';
 import { browserClient } from '@/lib/supabase/browser';
 import { DEMO_MODE } from '@/lib/supabase/env';
 
@@ -17,63 +15,45 @@ export function SettingsScreen() {
   const data = useData();
   const store = useStore();
   const { settings } = data;
-  const week = programWeek(todayIn(settings.timezone), settings.program_start_date);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-
-  const toggleDelay = (key: string, delayed: boolean) => {
-    const next = delayed ? [...new Set([...settings.delayed_swaps, key])] : settings.delayed_swaps.filter((k) => k !== key);
-    store.updateSettings({ delayed_swaps: next });
-  };
 
   return (
     <div className="space-y-4">
       <h1 className="pt-1 text-[28px] font-bold tracking-tight">Settings</h1>
 
       <Section title="Training">
-        <Row label="Low-recovery or travel mode" hint="Mon, Tue and Thu only · 2 sets each · no HIIT · incline walk 4–8%. Progression is kept.">
-          <Switch checked={settings.low_recovery_mode} onCheckedChange={(v) => store.updateSettings({ low_recovery_mode: v })} aria-label="Low-recovery mode" />
+        <Row label="Lighter week" hint="For travel or poor sleep: Mon, Tue and Thu only, 2 sets each, no HIIT.">
+          <Switch checked={settings.low_recovery_mode} onCheckedChange={(v) => store.updateSettings({ low_recovery_mode: v })} aria-label="Lighter week" />
         </Row>
-        <div className="space-y-2 pt-1">
-          <p className="text-sm font-medium">Scheduled changes</p>
-          {SCHEDULED_CHANGES.map((c) => {
-            const delayed = settings.delayed_swaps.includes(c.key);
-            return (
-              <Row key={c.key} label={`Week ${c.week}: ${c.title}`} hint={delayed ? 'Delayed: keeping the current exercise.' : week >= c.week ? 'Active now.' : `Starts in week ${c.week}.`}>
-                <Switch checked={delayed} onCheckedChange={(v) => toggleDelay(c.key, v)} aria-label={`Delay ${c.title}`} />
-              </Row>
-            );
-          })}
-          <p className="text-xs text-muted-foreground">Switch on to delay a change.</p>
+        <DateField label="Program start (week 1)" value={settings.program_start_date} onChange={(v) => store.updateSettings({ program_start_date: v })} />
+        <div className="grid grid-cols-2 gap-3">
+          <DateField label="Trip starts" value={settings.trip_start} onChange={(v) => store.updateSettings({ trip_start: v })} />
+          <DateField label="Trip ends" value={settings.trip_end} onChange={(v) => store.updateSettings({ trip_end: v })} />
         </div>
       </Section>
 
-      <Section title="Dates">
-        <div className="grid grid-cols-1 gap-3">
-          <DateField label="Program start (week 1)" value={settings.program_start_date} onChange={(v) => store.updateSettings({ program_start_date: v })} />
-          <div className="grid grid-cols-2 gap-3">
-            <DateField label="Trip starts" value={settings.trip_start} onChange={(v) => store.updateSettings({ trip_start: v })} />
-            <DateField label="Trip ends" value={settings.trip_end} onChange={(v) => store.updateSettings({ trip_end: v })} />
-          </div>
-          <DateField label="First InBody re-scan (then every 4 weeks)" value={settings.inbody_first_due} onChange={(v) => store.updateSettings({ inbody_first_due: v })} />
+      {store.syncError ? (
+        <div className="space-y-2 rounded-3xl bg-destructive/15 p-4 text-sm text-destructive">
+          <p>The server rejected a change: {store.syncError}</p>
+          <button type="button" onClick={store.discardFailed} className="h-10 rounded-xl bg-destructive/20 px-3 font-medium">Discard that change</button>
         </div>
-      </Section>
+      ) : null}
 
-      <ImportSection />
-      <HealthSection />
-
-      <Section title="Sync">
-        <Row label={store.pending ? `${store.pending} change${store.pending === 1 ? '' : 's'} waiting` : 'Everything is synced'} hint={store.online ? 'Online' : 'Offline: changes are saved on this device and sync when you reconnect.'}>
-          <button type="button" onClick={() => void store.syncNow()} className="grid size-11 place-items-center rounded-xl bg-secondary" aria-label="Sync now">
-            <RefreshCw className={store.syncing ? 'size-5 animate-spin' : 'size-5'} />
-          </button>
-        </Row>
-        {store.syncError ? (
-          <div className="space-y-2 rounded-2xl bg-destructive/15 p-3 text-sm text-destructive">
-            <p>The server rejected a change: {store.syncError}</p>
-            <button type="button" onClick={store.discardFailed} className="h-10 rounded-xl bg-destructive/20 px-3 font-medium">Discard that change</button>
-          </div>
-        ) : null}
-      </Section>
+      <details className="group rounded-3xl border border-border bg-card p-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          Data and sync
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-4 space-y-6">
+          <Row label={store.pending ? `${store.pending} change${store.pending === 1 ? '' : 's'} waiting` : 'Everything is synced'} hint={store.online ? undefined : 'Offline: changes sync when you reconnect.'}>
+            <button type="button" onClick={() => void store.syncNow()} className="grid size-11 place-items-center rounded-xl bg-secondary" aria-label="Sync now">
+              <RefreshCw className={store.syncing ? 'size-5 animate-spin' : 'size-5'} />
+            </button>
+          </Row>
+          <ImportSection />
+          <HealthSection />
+        </div>
+      </details>
 
       <Section title="Account">
         <p className="text-sm text-muted-foreground">{store.email}</p>
@@ -88,7 +68,6 @@ export function SettingsScreen() {
         >
           <LogOut className="size-4" /> {DEMO_MODE ? 'Reset demo data' : 'Sign out'}
         </button>
-        <p className="text-xs text-muted-foreground">Signing out removes your data from this device. It stays in your account.</p>
       </Section>
     </div>
   );
@@ -111,7 +90,7 @@ function PasswordForm() {
   };
   return (
     <form onSubmit={save} className="space-y-2">
-      <Label htmlFor="new-password">Password (sign in without email)</Label>
+      <Label htmlFor="new-password">Change password</Label>
       <div className="flex gap-2">
         <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 10 characters" className="h-12 rounded-xl text-base" />
         <button disabled={busy || !password} className="h-12 shrink-0 rounded-xl bg-secondary px-4 font-medium disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
@@ -126,6 +105,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function SubSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <h3 className="font-medium">{title}</h3>
+      {children}
+    </div>
   );
 }
 
@@ -185,8 +173,8 @@ function ImportSection() {
   };
 
   return (
-    <Section title="Import">
-      <p className="text-sm text-muted-foreground">Home scale history (VeSync <code>scale-history.csv</code>). Readings are stored as the scale series and never mixed with InBody scans. Importing twice skips duplicates.</p>
+    <SubSection title="Import scale history">
+      <p className="text-sm text-muted-foreground">VeSync <code>scale-history.csv</code>. Importing twice skips duplicates.</p>
       <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void pick(e.target.files[0])} />
       {!parsed ? (
         <button type="button" onClick={() => input.current?.click()} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-secondary font-medium">
@@ -210,7 +198,7 @@ function ImportSection() {
         </div>
       )}
       {summary ? <p className="rounded-2xl bg-primary/10 p-3 text-sm text-primary">{summary}</p> : null}
-    </Section>
+    </SubSection>
   );
 }
 
@@ -239,11 +227,8 @@ function HealthSection() {
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success('Copied'));
 
   return (
-    <Section title="Apple Health">
-      <p className="flex items-start gap-2 text-sm text-muted-foreground">
-        <HeartPulse className="mt-0.5 size-4 shrink-0 text-primary" />
-        Uses the Health Auto Export iPhone app (premium) to send weight, body fat, steps and sleep here. iOS may not run it exactly on schedule.
-      </p>
+    <SubSection title="Apple Health">
+      <p className="text-sm text-muted-foreground">Sends weight, body fat, steps and sleep here through the Health Auto Export iPhone app.</p>
       {data.healthToken ? (
         <p className="text-sm">Token created {formatShortDate(data.healthToken.created_at.slice(0, 10))}{data.healthToken.last_used_at ? ` · last sync ${new Date(data.healthToken.last_used_at).toLocaleString()}` : ' · not used yet'}</p>
       ) : null}
@@ -257,8 +242,8 @@ function HealthSection() {
       <button type="button" disabled={busy || DEMO_MODE} onClick={() => void create()} className="h-12 w-full rounded-2xl bg-secondary font-medium disabled:opacity-50">
         {busy ? 'Creating…' : data.healthToken ? 'Replace token' : 'Create sync token'}
       </button>
-      <p className="text-xs text-muted-foreground">Replacing the token stops the old one immediately. Setup steps are in the README.</p>
-    </Section>
+      <p className="text-xs text-muted-foreground">Replacing the token stops the old one immediately.</p>
+    </SubSection>
   );
 }
 

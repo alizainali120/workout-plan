@@ -28,18 +28,18 @@ const tap = async (locator) => { await locator.click(); taps++; };
 
 await tap(page.getByRole('button', { name: 'Start workout' }));
 
-// Tracked bench press: each set ticked explicitly.
-for (let i = 1; i <= 4; i++) await tap(page.getByRole('button', { name: `Complete set ${i}` }).first());
-// Every other exercise: one tap.
-for (let i = 0; i < 4; i++) {
-  await tap(page.getByRole('button', { name: /Same as last time|Complete all sets/ }).first());
+// Bench press: tick one set by hand, then one tap per exercise for the rest.
+await tap(page.getByRole('button', { name: 'Complete set 1' }).first());
+await page.getByRole('button', { name: /Skip rest|Dismiss/ }).click().catch(() => {});
+for (let i = 0; i < 5; i++) {
+  await tap(page.getByRole('button', { name: /Same as last time|Log all sets/ }).first());
   await page.getByRole('button', { name: /Skip rest|Dismiss/ }).click().catch(() => {});
 }
 await tap(page.getByRole('button', { name: 'Finish workout' }));
 await page.getByText('Workout done').waitFor();
 await page.getByText(/Offline · \d+ to sync/).waitFor();
 console.log(`Logged Monday offline in ${taps} taps`);
-assert.ok(taps <= 15, `too many taps: ${taps}`);
+assert.ok(taps <= 10, `too many taps: ${taps}`);
 
 await context.setOffline(false);
 await page.evaluate(() => window.dispatchEvent(new Event('online')));

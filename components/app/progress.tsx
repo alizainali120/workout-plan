@@ -58,16 +58,16 @@ export function Progress() {
       </header>
 
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => setForm(form === 'monday' ? null : 'monday')} className={cn('h-12 rounded-2xl border text-sm font-medium', form === 'monday' ? 'border-primary text-primary' : 'border-border')}>+ Monday check</button>
+        <button type="button" onClick={() => setForm(form === 'monday' ? null : 'monday')} className={cn('h-12 rounded-2xl border text-sm font-medium', form === 'monday' ? 'border-primary text-primary' : 'border-border')}>+ Weight / waist</button>
         <button type="button" onClick={() => setForm(form === 'inbody' ? null : 'inbody')} className={cn('h-12 rounded-2xl border text-sm font-medium', form === 'inbody' ? 'border-primary text-primary' : 'border-border')}>+ InBody scan</button>
       </div>
       {form ? (
-        <Card title={form === 'monday' ? 'Monday check' : 'InBody scan'}>
+        <Card title={form === 'monday' ? 'Weight and waist' : 'InBody scan'}>
           {form === 'monday' ? <MondayCheckForm onSaved={() => setForm(null)} /> : <InBodyForm onSaved={() => setForm(null)} />}
         </Card>
       ) : null}
 
-      <Card title="Body weight" subtitle="Home scale and Monday checks · line = 7-day average">
+      <Card title="Body weight" subtitle="Line is the 7-day average">
         {weights.length ? (
           <ResponsiveContainer width="100%" height={200}>
             <ComposedChart data={weights} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
@@ -79,13 +79,13 @@ export function Progress() {
               <Line dataKey="avg" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
-        ) : <Empty text="Import your scale CSV in Settings, or log a Monday check." />}
+        ) : <Empty text="Log a weigh-in, or import your scale CSV in Settings." />}
       </Card>
 
-      <Card title="Waist" subtitle="At the navel, Monday checks">
+      <Card title="Waist" subtitle="Inches at the navel">
         {waist.length ? (
           <ResponsiveContainer width="100%" height={160}>
-            <LineChart data={waist} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+            <LineChart data={waist} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="date" tickFormatter={tickDate} {...axis} minTickGap={32} />
               <YAxis domain={['dataMin - 0.5', 'dataMax + 0.5']} {...axis} tickFormatter={(v) => fmt(v, 1)} width={44} />
@@ -93,10 +93,10 @@ export function Progress() {
               <Line dataKey="waist" stroke="var(--chart-2)" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
-        ) : <Empty text="Log your waist on Monday mornings." />}
+        ) : <Empty text="Measure on Monday mornings." />}
       </Card>
 
-      <Card title="InBody" subtitle="Reference device · not comparable with the home scale">
+      <Card title="InBody" subtitle="From your scans">
         {inbody.length ? (
           <div className="grid grid-cols-2 gap-2">
             <MiniLine title="Body fat %" data={inbody} dataKey="bf" color="var(--chart-3)" unit="%" />
@@ -105,7 +105,7 @@ export function Progress() {
         ) : <Empty text="Add a scan after your next InBody." />}
       </Card>
 
-      <Card title="Tracked lifts" subtitle="Top set per session, total lb">
+      <Card title="Main lifts" subtitle="Heaviest set each session">
         <div className="grid grid-cols-2 gap-2">
           {TRACKED_LIFTS.map((t) => (
             <MiniLine key={t.key} title={t.label} data={topSetSeries(data, t.exerciseIds).filter((p) => p.date >= from)} dataKey="weight" color="var(--chart-1)" unit=" lb" />
@@ -114,7 +114,7 @@ export function Progress() {
       </Card>
 
       {activity.length ? (
-        <Card title="Steps and sleep" subtitle="From Apple Health · last 14 days">
+        <Card title="Steps and sleep" subtitle="Apple Health · last 14 days">
           <div className="grid grid-cols-2 gap-2">
             <MiniBars title="Steps" data={activity} dataKey="steps" />
             <MiniBars title="Sleep (h)" data={activity} dataKey="sleep_hours" />
@@ -186,7 +186,7 @@ function RecentEntries({ rows }: { rows: Measurement[] }) {
     .slice(0, 8);
   if (!recent.length) return null;
   return (
-    <Card title="Your entries" subtitle="Monday checks and InBody scans">
+    <Card title="Your entries" subtitle="Tap the bin twice to delete">
       <ul className="divide-y divide-border">
         {recent.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-2.5 text-sm">

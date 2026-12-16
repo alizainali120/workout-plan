@@ -1,19 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CloudOff, Dumbbell, House, LineChart, Loader2, RefreshCw, Settings2 } from 'lucide-react';
+import { CloudOff, Dumbbell, LineChart, Loader2, RefreshCw, Settings2 } from 'lucide-react';
 import { StoreProvider, useStore } from '@/lib/data/store';
-import { todayIn } from '@/lib/dates';
 import { cn } from '@/lib/utils';
-import { Home } from './home';
 import { Progress } from './progress';
 import { RestTimerProvider } from './rest-timer';
 import { SettingsScreen } from './settings';
 import { Today } from './today';
 
-export type Tab = 'home' | 'today' | 'progress' | 'settings';
-const TABS: { id: Tab; label: string; icon: typeof House }[] = [
-  { id: 'home', label: 'Home', icon: House },
-  { id: 'today', label: 'Today', icon: Dumbbell },
+type Tab = 'today' | 'progress' | 'settings';
+const TABS: { id: Tab; label: string; icon: typeof Dumbbell }[] = [
+  { id: 'today', label: 'Workout', icon: Dumbbell },
   { id: 'progress', label: 'Progress', icon: LineChart },
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
@@ -35,23 +32,15 @@ export function AppShell() {
 
 function Shell() {
   const store = useStore();
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>('today');
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the hash is only readable after hydration
-    setTab(readTab() ?? 'home');
-    const onHash = () => setTab(readTab() ?? 'home');
+    setTab(readTab() ?? 'today');
+    const onHash = () => setTab(readTab() ?? 'today');
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-
-  // Open straight into an unfinished workout from today.
-  const data = store.data;
-  const hasOpenSession = !!data && data.sessions.some((s) => !s.finished_at && s.date === todayIn(data.settings.timezone));
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time redirect into an open workout
-    if (hasOpenSession && !readTab()) setTab('today');
-  }, [hasOpenSession]);
 
   useEffect(() => {
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
@@ -90,13 +79,12 @@ function Shell() {
     <div className="mx-auto min-h-dvh w-full max-w-lg pb-[calc(9rem+env(safe-area-inset-bottom))]">
       <SyncPill />
       <main className="px-4 pt-[max(env(safe-area-inset-top),1rem)]">
-        {tab === 'home' && <Home go={go} />}
         {tab === 'today' && <Today />}
         {tab === 'progress' && <Progress />}
         {tab === 'settings' && <SettingsScreen />}
       </main>
       <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-lg grid-cols-4">
+        <div className="mx-auto grid max-w-lg grid-cols-3">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

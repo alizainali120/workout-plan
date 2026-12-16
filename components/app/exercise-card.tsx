@@ -1,8 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Check, ChevronDown, Info, Repeat2, Star } from 'lucide-react';
+import { Check, ChevronDown, Repeat2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { useData, useStore } from '@/lib/data/store';
 import type { SessionRecord, SetRecord } from '@/lib/data/types';
 import { perSideFromTotal } from '@/lib/progression';
@@ -12,7 +11,7 @@ import { fmt, formatSets, prefillFor } from '@/lib/workout';
 import { useRestTimer } from './rest-timer';
 import { Stepper } from './stepper';
 
-type Draft = { perform?: string; rows?: { weight_lb: number | null; reps: number }[]; formOk?: boolean };
+type Draft = { perform?: string; rows?: { weight_lb: number | null; reps: number }[] };
 
 function readDraft(key: string): Draft {
   try {
@@ -29,10 +28,9 @@ type Props = {
   open: boolean;
   onToggle(): void;
   onDone(): void;
-  locked: boolean;
 };
 
-export function ExerciseCard({ session, slot, sets, open, onToggle, onDone, locked }: Props) {
+export function ExerciseCard({ session, slot, sets, open, onToggle, onDone }: Props) {
   const data = useData();
   const store = useStore();
   const timer = useRestTimer();
@@ -48,9 +46,7 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone, lock
   const base = data.program.exercises[slot.exercise_id];
   const performedId = sets[0]?.performed_exercise_id ?? draft.perform ?? slot.exercise_id;
   const exercise = data.program.exercises[performedId] ?? base;
-  const tracked = base.is_tracked;
   const prefill = prefillFor(data, slot, exercise, session.id);
-  const formOk = sets[0]?.form_ok ?? draft.formOk ?? true;
   const step = exercise.increment_lb;
 
   const rows = Array.from({ length: slot.sets }, (_, i) => {
@@ -93,7 +89,7 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone, lock
         set_number: i + 1,
         weight_lb: rows[i].weight_lb!,
         reps: rows[i].reps,
-        form_ok: formOk,
+        form_ok: true,
         logged_at: now,
       }));
     if (!added.length) return;
@@ -132,13 +128,8 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone, lock
     if (sets.length) persist(sets.map((s) => ({ ...s, performed_exercise_id: id })));
   };
 
-  const setForm = (ok: boolean) => {
-    setDraft({ ...draft, formOk: ok });
-    if (sets.length) persist(sets.map((s) => ({ ...s, form_ok: ok })));
-  };
-
   const repLabel = slot.rep_min === slot.rep_max ? `${slot.rep_min}` : `${slot.rep_min}–${slot.rep_max}`;
-  const canQuickComplete = !tracked && !complete && rows.every((r) => r.weight_lb !== null);
+  const canQuickComplete = !complete && rows.every((r) => r.weight_lb !== null);
   const alternates = [base.id, ...base.default_alt_ids].filter((id) => id !== performedId);
 
   return (
@@ -150,7 +141,6 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone, lock
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[17px] font-semibold leading-tight">{exercise.name}</h3>
-            {tracked ? <Star className="size-4 shrink-0 fill-primary text-primary" aria-label="Tracked lift" /> : null}
           </div>
           <p className="tabular mt-0.5 text-sm text-muted-foreground">
             {slot.sets} × {repLabel}
@@ -171,35 +161,28 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone, lock
               <p className="text-muted-foreground">No history yet for this exercise.</p>
             )}
             <SuggestionLine kind={prefill.suggestion.kind} reason={prefill.suggestion.reason} />
-            {!prefill.last && exercise.start_note ? <p className="text-xs text-muted-foreground">{exercise.start_note}</p> : null}
-            {exercise.form_cue ? (
-              <p className="flex gap-1.5 text-xs text-muted-foreground"><Info className="mt-0.5 size-3.5 shrink-0" />{exercise.form_cue}</p>
-            ) : null}
+            {exercise.form_cue ? <p className="text-xs text-muted-foreground">{exercise.form_cue}</p> : null}
           </div>
 
-          {tracked ? (
-            <p className="text-xs font-medium text-primary">Tracked lift: log your top set (weight × reps) before finishing.</p>
-          ) : null}
-
           <div className="space-y-2">
-            <div className="grid grid-cols-[1.75rem_1fr_1fr_3rem] gap-2 px-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="grid grid-cols-[1.25rem_1.35fr_1fr_2.75rem] gap-2 px-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               <span>Set</span>
               <span className="text-center">{exercise.equipment === 'dumbbell' ? 'lb each' : 'lb total'}</span>
               <span className="text-center">Reps</span>
               <span />
             </div>
             {rows.map((r, i) => (
-              <div key={i} className="grid grid-cols-[1.75rem_1fr_1fr_3rem] items-center gap-2">
+              <div key={i} className="grid grid-cols-[1.25rem_1.35fr_1fr_2.75rem] items-center gap-2">
                 <span className="tabular text-center text-sm font-semibold text-muted-foreground">{i + 1}</span>
-                <Stepper label={`set ${i + 1} weight`} value={r.weight_lb} step={step} onChange={(v) => editRow(i, { weight_lb: v })} disabled={locked} />
-                <Stepper label={`set ${i + 1} reps`} value={r.reps} step={1} integer min={0} max={100} onChange={(v) => editRow(i, { reps: v ?? 0 })} disabled={locked} />
+                <Stepper label={`set ${i + 1} weight`} value={r.weight_lb} step={step} onChange={(v) => editRow(i, { weight_lb: v })} />
+                <Stepper label={`set ${i + 1} reps`} value={r.reps} step={1} integer min={0} max={100} onChange={(v) => editRow(i, { reps: v ?? 0 })} />
                 <button
                   type="button"
                   onClick={() => toggleSet(i)}
-                  disabled={locked || (!r.logged && r.weight_lb === null)}
+                  disabled={!r.logged && r.weight_lb === null}
                   aria-label={r.logged ? `Undo set ${i + 1}` : `Complete set ${i + 1}`}
                   aria-pressed={!!r.logged}
-                  className={cn('grid h-11 w-12 place-items-center rounded-2xl border transition-colors', r.logged ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-secondary/40 text-muted-foreground active:bg-accent')}
+                  className={cn('grid h-11 w-11 place-items-center rounded-2xl border transition-colors', r.logged ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-secondary/40 text-muted-foreground active:bg-accent')}
                 >
                   <Check className="size-5" strokeWidth={3} />
                 </button>
@@ -210,18 +193,14 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone, lock
             ) : null}
           </div>
 
-          {canQuickComplete && !locked ? (
+          {canQuickComplete ? (
             <button type="button" onClick={sameAsLastTime} className="h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground active:opacity-90">
-              {prefill.last ? 'Same as last time' : 'Complete all sets'}
+              {prefill.last ? 'Same as last time' : 'Log all sets'}
             </button>
           ) : null}
 
-          <div className="flex items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Switch checked={formOk} onCheckedChange={setForm} disabled={locked} aria-label="Form felt good" />
-              Form felt good
-            </label>
-            <button type="button" onClick={() => setShowAlts((v) => !v)} disabled={locked} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-primary active:bg-accent">
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setShowAlts((v) => !v)} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-primary active:bg-accent">
               <Repeat2 className="size-4" /> Swap
             </button>
           </div>
