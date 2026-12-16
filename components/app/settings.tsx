@@ -1,13 +1,12 @@
 'use client';
-import { useRef, useState } from 'react';
-import { ChevronDown, Copy, FileUp, LogOut, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, Copy, LogOut, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useData, useStore } from '@/lib/data/store';
 import { formatShortDate } from '@/lib/dates';
-import { parseScaleCsv, type ParseResult } from '@/lib/import/scale-csv';
 import { browserClient } from '@/lib/supabase/browser';
 import { DEMO_MODE } from '@/lib/supabase/env';
 
@@ -25,7 +24,6 @@ export function SettingsScreen() {
         <Row label="Travel mode" hint="Hotel-gym version of every workout: dumbbells, a bench and bodyweight only. Turn it off when you are home.">
           <Switch checked={settings.low_recovery_mode} onCheckedChange={(v) => store.updateSettings({ low_recovery_mode: v })} aria-label="Travel mode" />
         </Row>
-        <DateField label="Program start (week 1)" value={settings.program_start_date} onChange={(v) => store.updateSettings({ program_start_date: v })} />
       </Section>
 
       {store.syncError ? (
@@ -46,7 +44,6 @@ export function SettingsScreen() {
               <RefreshCw className={store.syncing ? 'size-5 animate-spin' : 'size-5'} />
             </button>
           </Row>
-          <ImportSection />
           <HealthSection />
         </div>
       </details>
@@ -122,79 +119,6 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </div>
       <div className="shrink-0">{children}</div>
     </div>
-  );
-}
-
-function DateField({ label, value, onChange }: { label: string; value: string; onChange(v: string): void }) {
-  const id = label.replace(/\W+/g, '-').toLowerCase();
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="date" defaultValue={value} onBlur={(e) => e.target.value && e.target.value !== value && onChange(e.target.value)} className="h-12 rounded-xl" />
-    </div>
-  );
-}
-
-function ImportSection() {
-  const data = useData();
-  const store = useStore();
-  const input = useRef<HTMLInputElement>(null);
-  const [parsed, setParsed] = useState<(ParseResult & { name: string }) | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [summary, setSummary] = useState<string | null>(null);
-
-  const pick = async (file: File) => {
-    setSummary(null);
-    try {
-      const result = parseScaleCsv(await file.text(), data.settings.timezone);
-      setParsed({ ...result, name: file.name });
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not read that file');
-    }
-  };
-
-  const run = async () => {
-    if (!parsed) return;
-    setBusy(true);
-    try {
-      const { inserted } = await store.importScale(parsed.rows);
-      const dup = parsed.rows.length - inserted + parsed.duplicatesInFile;
-      setSummary(`${parsed.rows.length + parsed.duplicatesInFile + parsed.invalid.length} rows: ${inserted} imported, ${dup} already there, ${parsed.invalid.length} skipped as invalid.`);
-      setParsed(null);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Import failed. Are you online?');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <SubSection title="Import scale history">
-      <p className="text-sm text-muted-foreground">VeSync <code>scale-history.csv</code>. Importing twice skips duplicates.</p>
-      <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void pick(e.target.files[0])} />
-      {!parsed ? (
-        <button type="button" onClick={() => input.current?.click()} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-secondary font-medium">
-          <FileUp className="size-4" /> Choose CSV
-        </button>
-      ) : (
-        <div className="space-y-2 rounded-2xl bg-secondary/50 p-3 text-sm">
-          <p className="font-medium">{parsed.name}</p>
-          <p className="text-muted-foreground">
-            {parsed.rows.length} readings
-            {parsed.rows.length ? `, ${formatShortDate(parsed.rows[0].measured_at.slice(0, 10))} to ${formatShortDate(parsed.rows.at(-1)!.measured_at.slice(0, 10))}` : ''}
-            {parsed.invalid.length ? ` · ${parsed.invalid.length} invalid` : ''}
-            {parsed.duplicatesInFile ? ` · ${parsed.duplicatesInFile} repeated in file` : ''}
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setParsed(null)} className="h-11 rounded-xl border border-border">Cancel</button>
-            <button type="button" disabled={busy || !parsed.rows.length} onClick={() => void run()} className="h-11 rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-50">
-              {busy ? 'Importing…' : 'Import'}
-            </button>
-          </div>
-        </div>
-      )}
-      {summary ? <p className="rounded-2xl bg-primary/10 p-3 text-sm text-primary">{summary}</p> : null}
-    </SubSection>
   );
 }
 

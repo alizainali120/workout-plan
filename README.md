@@ -8,8 +8,8 @@ Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts,
 
 - **Today:** the day's exercises with sets × rep range, last session's numbers and a suggested weight. Tick sets with thumb-sized steppers, or finish a non-tracked lift with **Same as last time**. The four tracked lifts (bench, squat, lat pulldown, good morning / Romanian deadlift) need their sets logged before you can finish. It also has a rest timer that survives a locked phone, **Swap** to an alternate, abs and finisher checklists, trainer-led sessions and notes.
 - **Progression:** double progression. When every set hits the top of the range with good form, it suggests +5 lb (+2.5 lb for raises, reverse fly, curls and dumbbells). After two sessions in a row of falling reps it suggests a 5–10% drop. Otherwise it holds. Suggestions are prefilled and editable; nothing changes silently. Loads are total pounds including the bar (dumbbells: the number on one dumbbell).
-- **Schedule:** week 1 is the week of the program start date. Romanian deadlift replaces good morning in week 3, kettlebell swings join Saturday HIIT in week 5, and hip thrust replaces glute bridge in week 7. Each change can be delayed in Settings. **Low-recovery mode** shows only Mon/Tue/Thu at 2 sets, hides HIIT and lowers the incline.
-- **Home:** trip countdown, sessions this week, 7-day average weight, waist, latest InBody and tracked-lift top sets. It prompts for the Monday check (waist + weight) on Mondays and for the InBody re-scan when one is due.
+- **Schedule:** week 1 is the week of your first logged workout. Romanian deadlift replaces good morning in week 3, kettlebell swings join Saturday HIIT in week 5, and hip thrust replaces glute bridge in week 7. **Travel mode** (Settings) swaps every lift for a dumbbell or bodyweight version and makes cardio and abs equipment-free.
+- **Workout:** today's session with last time's numbers and the next suggested weight, sessions done this week, and a Monday weigh-in prompt.
 - **Progress:** scale weight with a 7-day average, waist, InBody body fat and skeletal muscle (always separate from the home scale), tracked-lift top sets, and steps and sleep from Apple Health.
 - **Offline:** the app shell is cached by a service worker. Data and pending writes live in IndexedDB per account. Writes are idempotent (client-generated ids), so reconnecting never duplicates a set.
 
@@ -38,7 +38,7 @@ NEXT_PUBLIC_DEMO_MODE=1 npm run build && NEXT_PUBLIC_DEMO_MODE=1 npx next start 
 BASE_URL=http://localhost:3100 npm run test:smoke
 ```
 
-`npm test` includes unit tests for progression, schedule, CSV and Health parsing, and the offline outbox. It also runs the real migrations in an embedded Postgres (PGlite) to check row-level security, the signup lock, deduplication and Health ingestion.
+`npm test` includes unit tests for progression, schedule, Health parsing, and the offline outbox. It also runs the real migrations in an embedded Postgres (PGlite) to check row-level security, the signup lock, deduplication and Health ingestion.
 
 ## Environment variables
 
@@ -78,7 +78,7 @@ BASE_URL=http://localhost:3100 npm run test:smoke
    ```bash
    npm run seed:private
    ```
-9. Import scale history in the app: **Settings → Import → Choose CSV** (`scale-history.csv`). Importing twice skips duplicates.
+9. Scale readings arrive through Apple Health: turn on Apple Health in the VeSync app so it writes weight and body fat there, then set up Health Auto Export (below).
 
 ## Vercel deployment and custom domain
 

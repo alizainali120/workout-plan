@@ -59,6 +59,11 @@ export function fmt(n: number | null | undefined, digits = 1): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(digits).replace(/\.0$/, '');
 }
 
+/** Week 1 starts with the first logged workout (or today, before any). */
+export function trainingStart(data: AppData, today: string): string {
+  return data.sessions.reduce((min, s) => (s.date < min ? s.date : min), today);
+}
+
 /** A session counts once it has a logged set, is finished, or was trainer-led. */
 export function sessionCounts(s: SessionRecord, sets: SetRecord[]): boolean {
   return !!s.finished_at || s.is_trainer_session || sets.some((x) => x.session_id === s.id);

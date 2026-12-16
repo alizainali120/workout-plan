@@ -3,13 +3,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { browserClient } from '../supabase/browser';
 import { DEMO_MODE } from '../supabase/env';
-import type { ScaleRow } from '../import/scale-csv';
 import type { Measurement } from '../metrics';
 import type { Settings } from '../program/types';
 import { demoData } from './demo';
 import { clearLocal, enqueue, loadLocal, measurementKey, overlay, saveLocal, sessionKey } from './outbox';
-import { OfflineError, applyOp, importScaleRows, loadAll, seedIfNeeded } from './remote';
-import type { AppData, ImportSummary, Op, SessionRecord, SetRecord } from './types';
+import { OfflineError, applyOp, loadAll, seedIfNeeded } from './remote';
+import type { AppData, Op, SessionRecord, SetRecord } from './types';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -28,7 +27,6 @@ type Store = {
   deleteMeasurement(id: string): void;
   updateSettings(patch: Partial<Settings>): void;
   setStartWeight(exerciseId: string, weight: number | null): void;
-  importScale(rows: ScaleRow[]): Promise<{ inserted: number }>;
   syncNow(): Promise<void>;
   discardFailed(): void;
   signOut(): Promise<void>;
@@ -184,12 +182,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     deleteMeasurement: (id) => mutate({ kind: 'delete-measurement', key: measurementKey(id), id }),
     updateSettings: (patch) => mutate({ kind: 'settings', key: 'settings', patch }),
     setStartWeight: (id, w) => mutate({ kind: 'exercise-start', key: `start:${id}`, id, start_weight_lb: w }),
-    importScale: async (rows) => {
-      if (DEMO_MODE) return { inserted: rows.length };
-      const res = await importScaleRows(sb.current!, rows);
-      await refresh();
-      return res;
-    },
     syncNow: async () => { await flush(); await refresh(); },
     discardFailed: () => {
       commit(dataRef.current!, queueRef.current.slice(1));
@@ -206,4 +198,3 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }
 
-export type { ImportSummary };

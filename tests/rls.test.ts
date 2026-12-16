@@ -107,6 +107,9 @@ describe('row-level security', () => {
     await as(OWNER, `insert into public.health_tokens (token_hash) values ('${'a'.repeat(64)}')`);
     expect((await as(OWNER, 'select created_at from public.health_tokens')).rows).toHaveLength(1);
     await expect(as(OWNER, 'select token_hash from public.health_tokens')).rejects.toThrow(/permission denied/);
+    // An upsert needs to read token_hash, so the token route writes with the service role.
+    await expect(as(OWNER, `insert into public.health_tokens (user_id, token_hash, created_at, last_used_at) values ('${OWNER}', '${'b'.repeat(64)}', now(), null)
+      on conflict (user_id) do update set token_hash = excluded.token_hash, created_at = excluded.created_at, last_used_at = excluded.last_used_at`)).rejects.toThrow(/permission denied/);
   });
 
   it('health ingestion merges weight and body fat and is not callable by users', async () => {

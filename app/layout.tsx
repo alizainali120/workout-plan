@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={cn('dark font-sans', geist.variable)}>
       <body className="min-h-dvh antialiased">
         {children}
-        <Toaster position="top-center" />
+        <Toaster position="top-center" offset={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 12px)' }} />
       </body>
     </html>
   );

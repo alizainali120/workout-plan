@@ -51,4 +51,3 @@ export type Op =
   | { kind: 'settings'; key: string; patch: Partial<Settings> }
   | { kind: 'exercise-start'; key: string; id: string; start_weight_lb: number | null };
 
-export type ImportSummary = { total: number; inserted: number; duplicates: number; invalid: number };

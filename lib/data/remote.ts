@@ -3,8 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { EXERCISES, PROGRAM_DAYS, PROGRAM_EXERCISES } from '../program/data';
 import type { ExerciseDef, Program, ProgramDayDef, ProgramExerciseDef, Settings } from '../program/types';
 import type { Measurement } from '../metrics';
-import type { ScaleRow } from '../import/scale-csv';
-import type { ActivityDay, AppData, HealthTokenMeta, ImportSummary, Op, SessionRecord, SetRecord } from './types';
+import type { ActivityDay, AppData, HealthTokenMeta, Op, SessionRecord, SetRecord } from './types';
 
 /** Thrown when the request never reached the server; the op stays queued. */
 export class OfflineError extends Error {}
@@ -120,17 +119,3 @@ export async function applyOp(sb: SupabaseClient, op: Op): Promise<void> {
   }
 }
 
-/** Imports scale rows; duplicates on (source, measured_at) are skipped. */
-export async function importScaleRows(sb: SupabaseClient, rows: ScaleRow[]): Promise<{ inserted: number }> {
-  let inserted = 0;
-  for (let i = 0; i < rows.length; i += 500) {
-    const chunk = rows.slice(i, i + 500);
-    const res = check(await sb.from('body_measurements')
-      .upsert(chunk, { onConflict: 'user_id,source,measured_at', ignoreDuplicates: true })
-      .select('id')) as { id: string }[] | null;
-    inserted += res?.length ?? 0;
-  }
-  return { inserted };
-}
-
-export type { ImportSummary };

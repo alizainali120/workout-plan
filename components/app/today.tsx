@@ -8,7 +8,7 @@ import { WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, isoWeekday, localDateOf, mondayO
 import { TRAVEL_ABS } from '@/lib/program/data';
 import { finishersFor, isLiftDay, newThisWeek, programWeek, slotsFor } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
-import { fmt, prefillFor, sessionCounts, weekProgress } from '@/lib/workout';
+import { fmt, prefillFor, sessionCounts, trainingStart, weekProgress } from '@/lib/workout';
 import { MondayCheckForm } from './body-forms';
 import { ExerciseCard } from './exercise-card';
 
@@ -18,7 +18,7 @@ export function Today() {
   const { settings, program } = data;
   const tz = settings.timezone;
   const today = todayIn(tz);
-  const week = programWeek(today, settings.program_start_date);
+  const week = programWeek(today, trainingStart(data, today));
   const [weekday, setWeekday] = useState(() => {
     // Resume today's unfinished session even if it is another day's workout.
     const open = data.sessions.find((s) => s.date === today && !s.finished_at);
@@ -90,7 +90,7 @@ export function Today() {
     <div className="space-y-4">
       <header className="space-y-3 pt-1">
         <p className="tabular text-sm font-medium text-muted-foreground">
-          {week === 0 ? 'Program starts soon' : `Week ${week}`} · {progress.done}/{progress.planned} this week
+          {`Week ${week}`} · {progress.done}/{progress.planned} this week
           {low ? <span className="text-primary"> · Travel mode</span> : null}
         </p>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight">
