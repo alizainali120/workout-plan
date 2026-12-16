@@ -5,3 +5,7 @@ node_modules
 *.tsbuildinfo
 .DS_Store
 coverage
+
+# Private health data: never commit
+data/private/
+.env*.local

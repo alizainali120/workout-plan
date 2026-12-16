@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { EXERCISES, PROGRAM_DAYS, PROGRAM_EXERCISES } from '@/lib/program/data';
+import { finishersFor, isLiftDay, newThisWeek, plannedSessionsPerWeek, programWeek, slotsFor } from '@/lib/program/schedule';
+import type { Program } from '@/lib/program/types';
+
+const program: Program = { exercises: Object.fromEntries(EXERCISES.map((e) => [e.id, e])), days: PROGRAM_DAYS, programExercises: PROGRAM_EXERCISES };
+const base = { delayed_swaps: [] as string[], low_recovery_mode: false };
+const ids = (weekday: number, week: number, s = base) => slotsFor(program, weekday, week, s).map((x) => x.exercise_id);
+
+describe('program weeks', () => {
+  it('week 1 is the partial week of Wed Dec 16, weeks run Monday to Sunday', () => {
+    expect(programWeek('2026-12-16', '2026-12-16')).toBe(1);
+    expect(programWeek('2026-12-20', '2026-12-16')).toBe(1);
+    expect(programWeek('2026-12-21', '2026-12-16')).toBe(2);
+    expect(programWeek('2027-01-04', '2026-12-16')).toBe(4);
+    expect(programWeek('2026-12-15', '2026-12-16')).toBe(1); // same Monday-week
+    expect(programWeek('2026-12-13', '2026-12-16')).toBe(0);
+  });
+});
+
+describe('scheduled swaps', () => {
+  it('good morning weeks 1–2, Romanian deadlift from week 3', () => {
+    expect(ids(5, 2)[0]).toBe('good-morning');
+    expect(ids(5, 3)[0]).toBe('romanian-deadlift');
+  });
+  it('glute bridge until week 6, hip thrust from week 7', () => {
+    expect(ids(5, 6)[2]).toBe('glute-bridge');
+    expect(ids(5, 7)[2]).toBe('hip-thrust');
+  });
+  it('a delayed swap keeps the old exercise', () => {
+    expect(ids(5, 4, { ...base, delayed_swaps: ['rdl'] })[0]).toBe('good-morning');
+  });
+  it('always one exercise per Friday slot', () => {
+    for (const week of [1, 2, 3, 6, 7, 10]) expect(ids(5, week)).toHaveLength(4);
+  });
+  it('announces each new lift in its week', () => {
+    expect(newThisWeek(3, []).map((c) => c.key)).toEqual(['rdl']);
+    expect(newThisWeek(5, []).map((c) => c.key)).toEqual(['kettlebell-swing']);
+    expect(newThisWeek(7, ['hip-thrust'])).toEqual([]);
+  });
+});
+
+describe('program content', () => {
+  it('matches the plan', () => {
+    expect(ids(1, 1)).toEqual(['bench-press', 'incline-press', 'shoulder-press', 'lateral-raise', 'triceps-pushdown']);
+    expect(ids(2, 1)).toEqual(['squat', 'leg-press', 'seated-leg-curl', 'seated-calf-raise']);
+    expect(ids(4, 1)).toEqual(['lat-pulldown', 'seated-cable-row', 'reverse-fly', 'ez-bar-curl', 'hammer-curl']);
+    expect(ids(6, 1)).toEqual(['standing-chest-press', 'lateral-raise', 'overhead-triceps-extension', 'preacher-curl']);
+    expect(ids(3, 1)).toEqual([]);
+  });
+  it('tracks exactly the four lifts', () => {
+    expect(EXERCISES.filter((e) => e.is_tracked).map((e) => e.id).sort()).toEqual(['bench-press', 'good-morning', 'lat-pulldown', 'romanian-deadlift', 'squat']);
+  });
+  it('every alternate exists', () => {
+    for (const e of EXERCISES) for (const alt of e.default_alt_ids) expect(program.exercises[alt], `${e.id} → ${alt}`).toBeDefined();
+  });
+  it('uses 2.5 lb steps for raises, reverse fly, curls and dumbbells', () => {
+    for (const id of ['lateral-raise', 'reverse-fly', 'ez-bar-curl', 'hammer-curl', 'preacher-curl', 'db-curl']) expect(program.exercises[id].increment_lb).toBe(2.5);
+    for (const id of ['bench-press', 'squat', 'leg-press', 'lat-pulldown']) expect(program.exercises[id].increment_lb).toBe(5);
+  });
+});
+
+describe('low-recovery mode', () => {
+  const low = { ...base, low_recovery_mode: true };
+  it('shows only Mon, Tue and Thu with 2 sets each', () => {
+    expect([1, 2, 3, 4, 5, 6, 7].filter((d) => isLiftDay(program, d, true))).toEqual([1, 2, 4]);
+    expect(plannedSessionsPerWeek(program, true)).toBe(3);
+    expect(plannedSessionsPerWeek(program, false)).toBe(5);
+    expect(slotsFor(program, 1, 3, low).every((s) => s.sets === 2)).toBe(true);
+  });
+  it('hides HIIT and sets the incline walk to 4–8%', () => {
+    const thu = PROGRAM_DAYS.find((d) => d.weekday === 4)!;
+    const items = finishersFor(thu, 3, true);
+    expect(items.map((i) => i.id)).toEqual(['walk']);
+    expect(items[0].detail).toContain('4–8%');
+    expect(finishersFor(thu, 3, false).map((i) => i.id)).toEqual(['hiit', 'walk']);
+  });
+  it('starts the incline about 2 points lower in weeks 1–2', () => {
+    const mon = PROGRAM_DAYS.find((d) => d.weekday === 1)!;
+    expect(finishersFor(mon, 1, false)[0].detail).toContain('6–10%');
+    expect(finishersFor(mon, 3, false)[0].detail).toContain('8–12%');
+  });
+});

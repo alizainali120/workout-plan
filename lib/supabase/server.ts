@@ -1,14 +1,29 @@
+import 'server-only';
 import { createServerClient } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { SUPABASE_PUBLIC_KEY, SUPABASE_URL } from './env';
 
-/** Uses only the publishable key and the requesting user's cookies; never a service key. */
-export async function createUserClient() {
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
- const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
- if(!url||!key)throw new Error('not_configured');
- const cookieStore=await cookies();
- return createServerClient(url,key,{cookies:{
-  getAll(){return cookieStore.getAll()},
-  setAll(values){for(const {name,value,options} of values)cookieStore.set(name,value,options)},
- }});
+/** Acts as the signed-in user (RLS applies). */
+export async function userClient() {
+  const store = await cookies();
+  return createServerClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+    cookies: {
+      getAll: () => store.getAll(),
+      setAll: (values) => {
+        try {
+          for (const { name, value, options } of values) store.set(name, value, options);
+        } catch {
+          // Called from a Server Component; the proxy refreshes cookies instead.
+        }
+      },
+    },
+  });
+}
+
+/** Bypasses RLS. Server-only; used by the Health Auto Export endpoint. */
+export function serviceClient() {
+  const key = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!SUPABASE_URL || !key) throw new Error('Supabase service key is not configured');
+  return createClient(SUPABASE_URL, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

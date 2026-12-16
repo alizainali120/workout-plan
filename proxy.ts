@@ -1,25 +1,41 @@
+import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { createSession, SESSION_MAX_AGE, validBasicAuthorization, validSession } from './lib/basic-auth';
 
-export function proxy(request: NextRequest) {
-  // This route has its own bearer-token authorization and remains disabled by default.
-  if (process.env.HEALTH_AUTO_EXPORT_ENABLED === 'true' && request.nextUrl.pathname === '/api/integrations/health-auto-export') return NextResponse.next();
-  const username = process.env.BASIC_AUTH_USERNAME;
-  const password = process.env.BASIC_AUTH_PASSWORD;
-  if (!username || !password || username.includes(':')) {
-    // The local preview can run without credentials; deployed environments fail closed.
-    if (process.env.NODE_ENV === 'development' && !username && !password) return NextResponse.next();
-    return new NextResponse('Authentication is not configured.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+const PUBLIC = ['/login', '/auth/confirm', '/api/health/ingest'];
+
+/** Refreshes the Supabase session cookie and sends signed-out visitors to /login. */
+export async function proxy(request: NextRequest) {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === '1') return NextResponse.next();
+
+  let response = NextResponse.next({ request });
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return new NextResponse('Supabase is not configured.', { status: 503 });
+
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (values) => {
+        for (const { name, value } of values) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of values) response.cookies.set(name, value, options);
+      },
+    },
+  });
+
+  const path = request.nextUrl.pathname;
+  if (PUBLIC.some((p) => path === p || path.startsWith(`${p}/`))) return response;
+
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) {
+    if (path.startsWith('/api/')) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+    return NextResponse.redirect(new URL('/login', request.url));
   }
-  const authenticated = validBasicAuthorization(request.headers.get('authorization'), username, password);
-  if (!authenticated && !validSession(request.cookies.get('form_session')?.value, username, password)) {
-    return new NextResponse('Authentication required.', {
-      status: 401,
-      headers: { 'WWW-Authenticate': 'Basic realm="Form", charset="UTF-8"', 'Cache-Control': 'no-store' },
-    });
-  }
-  const response = NextResponse.next();
   response.headers.set('Cache-Control', 'private, no-store');
-  if (authenticated) response.cookies.set('form_session', createSession(username, password), {httpOnly:true, secure:process.env.NODE_ENV !== 'development', sameSite:'lax', path:'/', maxAge:SESSION_MAX_AGE});
   return response;
 }
+
+export const config = {
+  // Skip static assets, icons, the manifest and the service worker.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon|manifest.webmanifest|sw.js|.*\\.(?:png|svg|jpg|ico|webp)$).*)'],
+};

@@ -1,34 +1,67 @@
-/* Only immutable application bundles and public icons are cached. Never cache pages or API responses. */
-const CACHE = 'form-public-assets-v1';
-const publicAsset = (request) => {
-  if (request.method !== 'GET' || request.headers.has('authorization')) return false;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.search) return false;
-  return /^\/_next\/static\/[A-Za-z0-9_./-]+\.(?:js|css|woff2?)$/.test(url.pathname) || /^\/icon-(?:180|192|512)\.png$/.test(url.pathname);
-};
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name.startsWith('form-public-assets-') && name !== CACHE) await caches.delete(name);
-  await self.clients.claim();
-})()));
-self.addEventListener('fetch', event => {
-  if (!publicAsset(event.request)) return;
-  event.respondWith((async () => {
-    let cache;
-    try { cache = await caches.open(CACHE); } catch { return fetch(event.request); }
-    // A fresh request key contains no caller headers, credentials, or health data.
-    const key = new Request(event.request.url, { method: 'GET', credentials: 'omit' });
-    const cached = await cache.match(key).catch(() => undefined);
-    if (cached) return cached;
-    const response = await fetch(event.request);
-    const type = response.headers.get('content-type') || '';
-    if (response.ok && /^(?:application\/(?:javascript|x-javascript)|text\/(?:javascript|css)|font\/|image\/png)/i.test(type)) {
-      try {
-        const bytes = await response.clone().arrayBuffer();
-        const sanitized = new Response(bytes, { status: 200, headers: { 'Content-Type': type } });
-        await cache.put(key, sanitized);
-      } catch {}
-    }
-    return response;
+/*
+ * Offline shell for the gym. Caches the app page and immutable build assets so
+ * Today opens with no signal. Workout data lives in IndexedDB, never here.
+ * API responses and auth routes are never cached.
+ */
+const VERSION = 'form-v2';
+const SHELL = '/';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(VERSION)
+      .then((cache) => cache.add(new Request(SHELL, { credentials: 'same-origin', redirect: 'manual' })).catch(() => {}))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key !== VERSION) await caches.delete(key);
+    await self.clients.claim();
   })());
+});
+
+function isStaticAsset(url) {
+  return url.pathname.startsWith('/_next/static/') || /^\/(icon[\w-]*\.(png|svg)|manifest\.webmanifest)$/.test(url.pathname);
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname === '/login') return;
+
+  // The app page: network first, fall back to the cached shell when offline.
+  if (request.mode === 'navigate' && url.pathname === SHELL) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        // Only cache a real page, never a redirect to /login.
+        if (response.ok && !response.redirected && response.type === 'basic') {
+          const cache = await caches.open(VERSION);
+          await cache.put(SHELL, response.clone());
+        }
+        return response;
+      } catch {
+        const cached = await caches.match(SHELL);
+        return cached ?? new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+      }
+    })());
+    return;
+  }
+
+  // Hashed build assets never change: cache first.
+  if (isStaticAsset(url)) {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) {
+        const cache = await caches.open(VERSION);
+        await cache.put(request, response.clone());
+      }
+      return response;
+    })());
+  }
 });

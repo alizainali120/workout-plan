@@ -1,44 +1,101 @@
-/** Parsing only. No endpoint or persistence is wired to this module. */
-export type HealthReading = { metric:'weight'|'body_fat'|'steps'|'sleep'; observedAt:string; localDate:string; originalTimestamp:string; source:string|null; sourceId:string|null; originalUnit:string; unit:'lb'|'%'|'count'|'hr'; value:number; identity:string; kind:'sample'|'daily' };
-export type HealthParseResult={readings:HealthReading[];skipped:number;errors:string[]};
-type JsonObject=Record<string,unknown>;
-const object=(value:unknown):value is JsonObject=>!!value&&typeof value==='object'&&!Array.isArray(value);
-function timestamp(raw:unknown,timezone:string):{iso:string;date:string;original:string}|null {
- if(typeof raw!=='string') return null;
- const match=/^(\d{4})-(\d{2})-(\d{2})(?:T| )(\d{2}):(\d{2}):(\d{2})(\.\d+)?\s*(Z|([+-])(\d{2}):?(\d{2}))$/.exec(raw);
- if(!match)return null;
- const [,year,month,day,hour,minute,second,fraction='',zone,sign,offsetHour,offsetMinute]=match;
- const parts=[year,month,day,hour,minute,second].map(Number);const [y,m,d,h,min,sec]=parts;
- const calendar=new Date(Date.UTC(y,m-1,d));
- if(y<1900||calendar.getUTCFullYear()!==y||calendar.getUTCMonth()!==m-1||calendar.getUTCDate()!==d||h>23||min>59||sec>59||(zone!=='Z'&&(Number(offsetHour)>23||Number(offsetMinute)>59)))return null;
- const normalized=`${year}-${month}-${day}T${hour}:${minute}:${second}${fraction}${zone==='Z'?'Z':`${sign}${offsetHour}:${offsetMinute}`}`;
- const date=new Date(normalized);if(Number.isNaN(date.getTime()))return null;
- return {iso:date.toISOString(),date:new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:timezone}).format(date),original:raw};
+/**
+ * Parses a Health Auto Export "REST API" JSON payload
+ * ({ data: { metrics: [{ name, units, data: [...] }] } }).
+ *
+ * - body_mass / weight_body_mass and body_fat_percentage → scale readings,
+ *   merged by timestamp.
+ * - step_count → daily steps (summed per local day if samples arrive).
+ * - sleep_analysis → daily sleep hours (aggregated "totalSleep" or "asleep").
+ */
+import { localDateOf } from '../dates';
+
+export type HealthMeasurement = { measured_at: string; weight_lb?: number; body_fat_pct?: number };
+export type HealthActivity = { date: string; steps?: number; sleep_hours?: number };
+export type HealthParse = { measurements: HealthMeasurement[]; activity: HealthActivity[]; skipped: number; errors: string[] };
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Health Auto Export dates look like "2026-12-12 07:01:00 -0600". */
+export function parseHaeDate(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?)\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(raw.trim());
+  if (!m) return null;
+  const [, date, time, zone] = m;
+  let offset = 'Z';
+  if (zone && zone !== 'Z') offset = zone.includes(':') ? zone : `${zone.slice(0, 3)}:${zone.slice(3)}`;
+  const d = new Date(`${date}T${time.length === 5 ? `${time}:00` : time}${offset}`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
-/** Requires declared export settings: disaggregated samples or daily summaries. */
-export function parseHealthExport(input:unknown,settings:{timezone:string;mode:'samples'|'daily'}):HealthParseResult {
- try{new Intl.DateTimeFormat('en',{timeZone:settings.timezone})}catch{throw new Error('invalid_timezone')}
- if(!object(input)||!object(input.data)||!Array.isArray(input.data.metrics))throw new Error('invalid_envelope');
- const readings:HealthReading[]=[],errors:string[]=[];let skipped=0;const dailySeen=new Set<string>();
- for(const metric of input.data.metrics){
-  if(!object(metric)||typeof metric.name!=='string'||typeof metric.units!=='string'||!Array.isArray(metric.data)){errors.push('invalid_metric');continue}
-  const name=metric.name;const supported=settings.mode==='samples'?['body_mass','body_fat_percentage']:['step_count','sleep_analysis'];
-  if(!supported.includes(name)){skipped+=metric.data.length;continue}
-  for(const item of metric.data){
-   if(!object(item)){errors.push('invalid_point');continue}
-   const date=timestamp(item.date,settings.timezone);const qty=name==='sleep_analysis'?item.totalSleep:item.qty;
-   if(!date||typeof qty!=='number'||!Number.isFinite(qty)||qty<0){errors.push('invalid_point');continue}
-   const source=typeof item.source==='string'&&item.source.trim()?item.source.trim():null;const units=metric.units.trim().toLowerCase();let value=qty;let unit:HealthReading['unit'];let kind:HealthReading['metric'];
-   if(name==='body_mass'){kind='weight';unit='lb';if(units==='kg')value=qty*2.20462262185;else if(!['lb','lbs'].includes(units)){errors.push('unsupported_unit');continue}}
-   else if(name==='body_fat_percentage'){kind='body_fat';unit='%';if(units!=='%'||qty>100){errors.push('unsupported_unit_or_value');continue}}
-   else if(name==='step_count'){kind='steps';unit='count';if(units!=='count'||!Number.isInteger(qty)){errors.push('unsupported_unit_or_value');continue}}
-   else {kind='sleep';unit='hr';if(!['hr','h'].includes(units)||qty>24){errors.push('unsupported_unit_or_value');continue}}
-   // Summary identity is metric/day, never source: overlapping device totals must not be added.
-   const dayKey=JSON.stringify([kind,date.date]);if(settings.mode==='daily'&&dailySeen.has(dayKey)){errors.push('duplicate_daily_summary');continue}dailySeen.add(dayKey);
-   const sourceId=typeof item.id==='string'&&item.id.trim()?item.id.trim():null;
-   const identity=settings.mode==='daily'?dayKey:sourceId?JSON.stringify([kind,'id',sourceId]):JSON.stringify([kind,date.iso,source||'',value.toFixed(6)]);
-   readings.push({metric:kind,observedAt:date.iso,localDate:date.date,originalTimestamp:date.original,source,sourceId,originalUnit:metric.units,unit,value,identity,kind:settings.mode==='daily'?'daily':'sample'});
+
+const WEIGHT = new Set(['body_mass', 'weight_body_mass']);
+const BODY_FAT = new Set(['body_fat_percentage']);
+const STEPS = new Set(['step_count']);
+const SLEEP = new Set(['sleep_analysis']);
+const MAX_POINTS = 5000;
+
+export function parseHealthPayload(input: unknown, timeZone = 'America/Chicago'): HealthParse {
+  if (!isObj(input) || !isObj(input.data) || !Array.isArray(input.data.metrics)) {
+    throw new Error('Expected { data: { metrics: [...] } }');
   }
- }
- return {readings,skipped,errors};
+  const measurements = new Map<string, HealthMeasurement>();
+  const activity = new Map<string, HealthActivity>();
+  const errors: string[] = [];
+  let skipped = 0;
+  let points = 0;
+
+  for (const metric of input.data.metrics) {
+    if (!isObj(metric) || typeof metric.name !== 'string' || !Array.isArray(metric.data)) {
+      errors.push('Malformed metric');
+      continue;
+    }
+    const name = metric.name;
+    const units = typeof metric.units === 'string' ? metric.units.trim().toLowerCase() : '';
+    const known = WEIGHT.has(name) || BODY_FAT.has(name) || STEPS.has(name) || SLEEP.has(name);
+    if (!known) { skipped += metric.data.length; continue; }
+
+    for (const point of metric.data) {
+      if (++points > MAX_POINTS) throw new Error('Payload too large');
+      if (!isObj(point)) { errors.push(`${name}: malformed point`); continue; }
+      const at = parseHaeDate(point.date ?? point.sleepEnd ?? point.endDate);
+      if (!at) { errors.push(`${name}: bad date`); continue; }
+
+      if (SLEEP.has(name)) {
+        const hours = [point.totalSleep, point.asleep].find((v) => typeof v === 'number' && Number.isFinite(v)) as number | undefined;
+        if (hours === undefined || hours < 0 || hours > 24) { errors.push('sleep: bad value'); continue; }
+        // Sleep belongs to the day you wake up.
+        const date = localDateOf(at, timeZone);
+        const row = activity.get(date) ?? { date };
+        row.sleep_hours = Math.round(hours * 100) / 100;
+        activity.set(date, row);
+        continue;
+      }
+
+      const qty = point.qty;
+      if (typeof qty !== 'number' || !Number.isFinite(qty) || qty < 0) { errors.push(`${name}: bad value`); continue; }
+
+      if (STEPS.has(name)) {
+        const date = localDateOf(at, timeZone);
+        const row = activity.get(date) ?? { date };
+        row.steps = (row.steps ?? 0) + Math.round(qty);
+        activity.set(date, row);
+      } else if (WEIGHT.has(name)) {
+        let lb = qty;
+        if (units === 'kg') lb = qty * 2.20462262;
+        else if (units && units !== 'lb' && units !== 'lbs') { errors.push(`weight: unsupported unit ${units}`); continue; }
+        if (lb <= 0 || lb >= 1000) { errors.push('weight: out of range'); continue; }
+        const row = measurements.get(at) ?? { measured_at: at };
+        row.weight_lb = Math.round(lb * 10) / 10;
+        measurements.set(at, row);
+      } else {
+        // Apple Health stores fractions (0.164) in some exports and percents (16.4) in others.
+        const pct = qty <= 1 ? qty * 100 : qty;
+        if (pct > 100) { errors.push('body fat: out of range'); continue; }
+        const row = measurements.get(at) ?? { measured_at: at };
+        row.body_fat_pct = Math.round(pct * 100) / 100;
+        measurements.set(at, row);
+      }
+    }
+  }
+  return { measurements: [...measurements.values()], activity: [...activity.values()], skipped, errors };
 }

@@ -1,7 +1,0 @@
-import {afterEach,expect,it,vi} from 'vitest';
-import {sendSessionOperation} from '../lib/sync/session-transport';
-import type {Operation} from '../lib/sync/queue';
-const operation:Operation={id:'20000000-0000-4000-8000-000000000001',accountId:'00000000-0000-4000-8000-000000000001',entityId:'10000000-0000-4000-8000-000000000001',baseRevision:null,createdAt:0,status:'pending',payload:{local_date:'2026-12-15',timezone:'America/Chicago',status:'in_progress',prescription:{title:'Synthetic'}}};
-afterEach(()=>vi.unstubAllGlobals());
-it('sends the stable ID without sending an account ID',async()=>{const mock=vi.fn(async()=>new Response(JSON.stringify({status:'applied',revision:1}),{status:200}));vi.stubGlobal('fetch',mock);expect(await sendSessionOperation(operation)).toEqual({status:'applied',revision:1});const [,options]=mock.mock.calls[0] as unknown as [string,RequestInit];const request=JSON.parse(options.body as string);expect(request.operationId).toBe(operation.id);expect(request).not.toHaveProperty('accountId')});
-it('surfaces a real server conflict and rejects bad acknowledgements',async()=>{vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({code:'stale_revision'}),{status:409})));expect(await sendSessionOperation(operation)).toEqual({status:'conflict',code:'stale_revision'});vi.stubGlobal('fetch',vi.fn(async()=>new Response('{}',{status:200})));await expect(sendSessionOperation(operation)).rejects.toThrow('invalid_write_response')});

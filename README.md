@@ -1,23 +1,114 @@
-# Form fitness tracker — unfinished local preview
+# Form: private fitness tracker
 
-This repository currently contains a local-only workout preview. It is **not ready for private health data**. Production is protected by HTTP Basic authentication, but server-side persistence and account-level access control have not been implemented. Data is stored in browser localStorage on each device and is not synced or backed up. Use synthetic data only.
+A single-user, mobile-first workout tracker (installable PWA) for a 5-day lean-and-cut program. It opens to today's session, logs a whole workout offline in about 10 taps, and charts body weight, waist, InBody scans and four tracked lifts toward a target date.
+
+Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts, Supabase (Postgres + Auth), Vercel.
+
+## What it does
+
+- **Today:** the day's exercises with sets × rep range, last session's numbers and a suggested weight. Tick sets with thumb-sized steppers, or finish a non-tracked lift with **Same as last time**. The four tracked lifts (bench, squat, lat pulldown, good morning / Romanian deadlift) need their sets logged before you can finish. It also has a rest timer that survives a locked phone, **Swap** to an alternate, abs and finisher checklists, trainer-led sessions and notes.
+- **Progression:** double progression. When every set hits the top of the range with good form, it suggests +5 lb (+2.5 lb for raises, reverse fly, curls and dumbbells). After two sessions in a row of falling reps it suggests a 5–10% drop. Otherwise it holds. Suggestions are prefilled and editable; nothing changes silently. Loads are total pounds including the bar (dumbbells: the number on one dumbbell).
+- **Schedule:** week 1 is the week of the program start date. Romanian deadlift replaces good morning in week 3, kettlebell swings join Saturday HIIT in week 5, and hip thrust replaces glute bridge in week 7. Each change can be delayed in Settings. **Low-recovery mode** shows only Mon/Tue/Thu at 2 sets, hides HIIT and lowers the incline.
+- **Home:** trip countdown, sessions this week, 7-day average weight, waist, latest InBody and tracked-lift top sets. It prompts for the Monday check (waist + weight) on Mondays and for the InBody re-scan when one is due.
+- **Progress:** scale weight with a 7-day average, waist, InBody body fat and skeletal muscle (always separate from the home scale), tracked-lift top sets, and steps and sleep from Apple Health.
+- **Offline:** the app shell is cached by a service worker. Data and pending writes live in IndexedDB per account. Writes are idempotent (client-generated ids), so reconnecting never duplicates a set.
 
 ## Run locally
 
-Use Node 20.9 or newer. Run `npm install`, then `npm run dev` and open http://localhost:3000. Use synthetic data only. Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` for checks.
+Requires Node 20.9+.
 
-The four lifting templates and recovery guidance are included. Session data snapshots the exercise prescription, and the rest timer uses an absolute end time. A session can be resumed on this browser. Matching prior loads are suggested after equipment is selected. Progress offers device-only manual measurements, a seven-day average, CSV export, and a preview for a subset of VeSync CSV fields. Imports retain local wall times without offsets; unitless weights are interpreted as lb. CSV duplicates are detected by timestamp, metric and converted value, which cannot distinguish identical readings at the same timestamp. Use synthetic data only.
+```bash
+npm install
+cp .env.example .env.local   # fill in the values below
+npm run dev                  # http://localhost:3000
+```
 
-## Single-owner password gate
+Try it with synthetic data and no sign-in:
 
-HTTP Basic authentication is available as an additional server-side gate. Set `BASIC_AUTH_USERNAME` (no colon) and a long, randomly generated `BASIC_AUTH_PASSWORD` in `.env.local` for a local test, or as server-only environment variables in Vercel for each intended environment. Do not use a `NEXT_PUBLIC_` prefix or commit credentials. The gate fails closed in production if either variable is missing. In development only, leaving both unset disables the gate. Use HTTPS outside localhost; HTTP Basic sends the credentials with each request and browsers may retain them. A successful password challenge also sets a secure, HttpOnly 30-day cookie; a Home Screen app may ask once separately from Safari and iOS may clear stored data. Changing either credential invalidates this cookie. There is no in-app sign-out, account recovery or built-in distributed rate limiting. This gate does not replace Supabase owner authorization, RLS, or the still-unimplemented private data store. The Health Auto Export route is independently protected by a device token when explicitly enabled; it remains disabled by default.
+```bash
+NEXT_PUBLIC_DEMO_MODE=1 npm run dev
+```
 
-## Database work in progress
+Checks:
 
-Local migrations define owner-only workout and measurement tables. `npm test` exercises its policies with embedded Postgres and synthetic accounts. It has not been tested or applied to a Supabase project, no owner is provisioned, and the app does not use these tables. Experimental cloud session sync, measurements, CSV reconciliation and Health Auto Export ingestion have synthetic local tests. Leave NEXT_PUBLIC_CLOUD_ENABLED and HEALTH_AUTO_EXPORT_ENABLED unset: owner setup, live Supabase integration and phone delivery are not yet verified. SUPABASE_SECRET_KEY is server-only and must never use a NEXT_PUBLIC_ prefix. Do not apply it to production yet. Docker was unavailable for local Supabase integration tests.
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+# Offline smoke test (needs Chrome): run a demo build on port 3100, then
+NEXT_PUBLIC_DEMO_MODE=1 npm run build && NEXT_PUBLIC_DEMO_MODE=1 npx next start -p 3100 &
+BASE_URL=http://localhost:3100 npm run test:smoke
+```
 
-## Remaining before deployment
+`npm test` includes unit tests for progression, schedule, CSV and Health parsing, and the offline outbox. It also runs the real migrations in an embedded Postgres (PGlite) to check row-level security, the signup lock, deduplication and Health ingestion.
 
-Implement and test invited-owner Supabase Auth, RLS and cloud persistence; per-account IndexedDB offline queue and conflict handling; private cloud measurement entry, reconciliation, imports, exports and complete progress views; live verification of Health Auto Export token and ingestion; a public-assets-only service worker; and full browser, security and integration tests. Configure isolated Supabase projects for production and previews, Vercel environment variables, auth redirects, and the custom domain only after these are complete. No live iPhone delivery has been tested.
+## Environment variables
 
-The intended phone data path is compatible scale → VeSync → Apple Health → Health Auto Export → the application's HTTPS endpoint. The PWA cannot access HealthKit directly. The [Health Auto Export documentation](https://help.healthyapps.dev/en/health-auto-export/getting-started/supported-data/) lists supported metrics; the implemented endpoint is disabled until the remaining verification and setup are complete.
+| Name | Where | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | `https://<ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser + server | Publishable key. `NEXT_PUBLIC_SUPABASE_ANON_KEY` also works (the Vercel integration sets it). |
+| `SUPABASE_SECRET_KEY` | **server only** | Secret key (`SUPABASE_SERVICE_ROLE_KEY` also works). Used only by `/api/health/ingest`. Never prefix it with `NEXT_PUBLIC_`. |
+| `NEXT_PUBLIC_DEMO_MODE` | optional | `1` = synthetic local data, no sign-in. Never set it in production. |
+
+`.env.local` and `data/private/` are git-ignored. This repository is public, so never commit real health data, keys or tokens.
+
+## Supabase setup
+
+1. Create a project (or use the one the Vercel integration created) and install the [Supabase CLI](https://supabase.com/docs/guides/cli).
+2. Link and apply migrations:
+   ```bash
+   supabase login
+   supabase link --project-ref <ref>
+   supabase db push
+   ```
+   This creates every table with row-level security (`user_id = auth.uid()`). A trigger rejects any new account once one exists, so sign-ups close after you sign in the first time.
+3. **Auth → URL configuration:** set *Site URL* to `https://fitness.<your-domain>`. Add `https://fitness.<your-domain>/auth/confirm` and `http://localhost:3000/auth/confirm` to *Redirect URLs*.
+4. **Auth → Email templates → Magic link:** include the one-time code so you can sign in inside the Home Screen app (iOS gives it separate storage from Safari):
+   ```html
+   <h2>Sign in to Form</h2>
+   <p>Your code: <strong>{{ .Token }}</strong></p>
+   <p>Or <a href="{{ .ConfirmationURL }}">open this link</a> on the same device.</p>
+   ```
+5. Supabase's built-in email sender is heavily rate-limited. If codes do not arrive, add custom SMTP (for example Resend) under *Auth → SMTP*.
+6. Optionally pin the owner email so no one else can ever claim the account (SQL editor):
+   ```sql
+   update private.config set owner_email = 'you@example.com';
+   ```
+7. Sign in once at `/login`. The program and starting weights are seeded automatically on first sign-in.
+8. Seed your InBody scans from the git-ignored file `data/private/inbody.json`:
+   ```bash
+   npm run seed:private
+   ```
+9. Import scale history in the app: **Settings → Import → Choose CSV** (`scale-history.csv`). Importing twice skips duplicates.
+
+## Vercel deployment and custom domain
+
+1. Import the GitHub repository in Vercel (framework: Next.js). Production deploys from `main`.
+2. **Settings → Environment Variables** (Production and Preview): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the integration's `NEXT_PUBLIC_SUPABASE_ANON_KEY`), and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`). Redeploy after changing them.
+3. **Settings → Domains:** add `fitness.<your-domain>`. At your DNS host add a `CNAME` for `fitness` with the target Vercel shows. Vercel issues the HTTPS certificate automatically. New DNS records can take up to an hour to reach every resolver.
+4. Update the Supabase Site URL and redirect URLs (step 3 above) to match the domain.
+
+## Install on iPhone
+
+Open `https://fitness.<your-domain>` in Safari, sign in with the emailed code, then **Share → Add to Home Screen**. Open the Home Screen app and sign in there once more; it keeps its own storage.
+
+## Apple Health sync (Health Auto Export)
+
+A web app cannot read HealthKit directly, so the [Health Auto Export](https://www.healthyapps.dev/) iPhone app (premium, for REST API automations) posts your data to this app.
+
+Data path: VeSync scale → VeSync app → Apple Health → Health Auto Export → `POST /api/health/ingest`.
+
+1. In the VeSync app, turn on Apple Health sharing. In the Health app, check which measurements the scale actually writes (*Browse → Body Measurements → Weight/Body Fat Percentage → Data Sources*).
+2. In this app: **Settings → Apple Health → Create sync token.** Copy the URL and the `Authorization` value; the token is shown once and only its SHA-256 hash is stored.
+3. In Health Auto Export: **Automations → New → REST API**.
+   - URL: `https://fitness.<your-domain>/api/health/ingest`
+   - Headers: `Authorization` = `Bearer <token>`
+   - Data type: **Health Metrics**. Select *Weight & Body Mass*, *Body Fat Percentage*, *Step Count* and *Sleep Analysis*.
+   - Format **JSON**, export version **2**, aggregate by **Day** (sleep and steps), date range *Since last sync*.
+   - Use **Manual export** once to test. Settings shows the last sync time.
+4. iOS runs background automations when it chooses, not exactly on schedule. Opening Health Auto Export forces a sync.
+
+Weight and body fat arrive as the **scale** series (merged by timestamp). Steps and sleep go to daily activity. InBody scans are only entered by hand. To revoke access, use **Replace token** in Settings.
+
+## Data model
+
+`settings`, `exercises`, `program_days`, `program_exercises`, `sessions`, `set_logs`, `body_measurements` (`source` = `scale` | `inbody` | `manual`, unique on source + time), `activity_daily`, `health_tokens`. See `supabase/migrations/`.

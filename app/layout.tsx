@@ -1,6 +1,34 @@
 import type { Metadata, Viewport } from 'next';
+import { Geist } from 'next/font/google';
+import { Toaster } from '@/components/ui/sonner';
+import { cn } from '@/lib/utils';
 import './globals.css';
-import RegisterWorker from './register-worker';
-export const metadata: Metadata = { title: 'Form', description: 'Your private workout companion', manifest: '/manifest.webmanifest', icons: { apple: '/icon-180.png' }, appleWebApp: { capable: true, title: 'Form', statusBarStyle: 'black-translucent' } };
-export const viewport: Viewport = { themeColor: '#111411', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
-export default function Layout({children}:{children:React.ReactNode}) { return <html lang="en"><body>{children}<RegisterWorker /></body></html>; }
+
+const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
+
+export const metadata: Metadata = {
+  title: 'Form',
+  description: 'Private workout tracker',
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/icon.svg', apple: '/icon-180.png' },
+  appleWebApp: { capable: true, title: 'Form', statusBarStyle: 'black-translucent' },
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#0f120f',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={cn('dark font-sans', geist.variable)}>
+      <body className="min-h-dvh antialiased">
+        {children}
+        <Toaster position="top-center" />
+      </body>
+    </html>
+  );
+}

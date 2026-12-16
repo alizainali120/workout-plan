@@ -1,0 +1,92 @@
+import { daysBetween, mondayOf } from '../dates';
+import { SCHEDULED_CHANGES } from './data';
+import type { FinisherItem, Program, ProgramDayDef, ProgramExerciseDef, Settings } from './types';
+
+/**
+ * Program week for a date. Weeks run Monday to Sunday; week 1 is the
+ * (possibly partial) week containing the start date. Before the start the
+ * week is 0, which behaves like week 1 for prescriptions.
+ */
+export function programWeek(date: string, startDate: string): number {
+  const diff = daysBetween(mondayOf(startDate), mondayOf(date));
+  return diff < 0 ? 0 : Math.floor(diff / 7) + 1;
+}
+
+/** A swap the owner delayed stays on the old exercise until un-delayed. */
+export function isSwapActive(swapKey: string, week: number, delayed: readonly string[]): boolean {
+  const change = SCHEDULED_CHANGES.find((c) => c.key === swapKey);
+  if (!change) return true;
+  return week >= change.week && !delayed.includes(swapKey);
+}
+
+function slotActive(pe: ProgramExerciseDef, week: number, delayed: readonly string[]): boolean {
+  const w = Math.max(week, 1);
+  if (pe.swap_key) {
+    const swapped = isSwapActive(pe.swap_key, w, delayed);
+    // The replacement row starts at the swap week; the original ends just before it.
+    return pe.active_to_week === null ? swapped : !swapped;
+  }
+  return w >= pe.active_from_week && (pe.active_to_week === null || w <= pe.active_to_week);
+}
+
+export const LOW_RECOVERY_DAYS = [1, 2, 4];
+
+export function isLiftDay(program: Program, weekday: number, lowRecovery: boolean): boolean {
+  const day = program.days.find((d) => d.weekday === weekday);
+  if (!day || day.kind !== 'lift') return false;
+  return !lowRecovery || LOW_RECOVERY_DAYS.includes(weekday);
+}
+
+export function plannedSessionsPerWeek(program: Program, lowRecovery: boolean): number {
+  return program.days.filter((d) => isLiftDay(program, d.weekday, lowRecovery)).length;
+}
+
+export type Slot = ProgramExerciseDef & { sets: number };
+
+/** The exercises to do on a weekday in a program week, in order. */
+export function slotsFor(program: Program, weekday: number, week: number, settings: Pick<Settings, 'delayed_swaps' | 'low_recovery_mode'>): Slot[] {
+  return program.programExercises
+    .filter((pe) => pe.weekday === weekday && slotActive(pe, week, settings.delayed_swaps))
+    .sort((a, b) => a.position - b.position)
+    .map((pe) => ({ ...pe, sets: settings.low_recovery_mode ? Math.min(2, pe.sets) : pe.sets }));
+}
+
+export type FinisherView = { id: string; title: string; detail?: string; optional?: boolean };
+
+/** Finisher text for the week, honoring low-recovery mode and the week 1–2 incline rule. */
+export function finishersFor(day: ProgramDayDef, week: number, lowRecovery: boolean, delayed: readonly string[] = []): FinisherView[] {
+  const items: FinisherView[] = [];
+  for (const f of day.finisher_json as FinisherItem[]) {
+    if (f.kind === 'hiit') {
+      if (lowRecovery) continue;
+      let detail = f.detail;
+      if (day.weekday === 6 && isSwapActive('kettlebell-swing', Math.max(week, 1), delayed)) {
+        detail = `${detail} From week 5 you may use kettlebell swings for some rounds.`;
+      }
+      items.push({ id: f.id, title: `HIIT ${f.minutes} min`, detail });
+    } else if (f.kind === 'walk') {
+      const incline = lowRecovery ? '4–8%' : f.incline ?? (week <= 2 ? '6–10%' : '8–12%');
+      const pace = f.easy ? 'easy pace' : '2.8–3.5 mph';
+      const note = !lowRecovery && !f.incline && week <= 2 ? ' (weeks 1–2: about 2 points lower)' : '';
+      items.push({
+        id: f.id,
+        title: `${f.easy ? 'Easy incline walk' : 'Incline walk'} ${f.minutes} min`,
+        detail: `${incline} at ${pace}${note}. No holding the rails; ease off for the last 2 min.`,
+        optional: f.optional,
+      });
+    } else {
+      items.push({ id: f.id, title: `Easy run ${f.minutes} min`, detail: f.detail, optional: f.optional });
+    }
+  }
+  return items;
+}
+
+/** Changes that take effect this week (or a delayed one released this week). */
+export function newThisWeek(week: number, delayed: readonly string[]) {
+  return SCHEDULED_CHANGES.filter((c) => c.week === week && !delayed.includes(c.key));
+}
+
+/** Changes whose week has arrived; the owner can delay them. */
+export function dueChanges(week: number) {
+  return SCHEDULED_CHANGES.filter((c) => week >= c.week);
+}

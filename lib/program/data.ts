@@ -1,0 +1,334 @@
+/**
+ * The 5-day lean and cut program (FITNESS-SPEC.md section 2), used to seed the
+ * owner's program tables on first sign-in. Loads are total pounds including the
+ * bar; dumbbell lifts are the number on one dumbbell.
+ */
+import type { Equipment, ExerciseDef, ProgramDayDef, ProgramExerciseDef } from './types';
+
+const BIG = 120;
+const SMALL = 75;
+
+function ex(
+  id: string,
+  name: string,
+  equipment: Equipment,
+  opts: Partial<Omit<ExerciseDef, 'id' | 'name' | 'equipment'>> = {},
+): ExerciseDef {
+  return {
+    id,
+    name,
+    equipment,
+    is_tracked: false,
+    increment_lb: equipment === 'dumbbell' ? 2.5 : 5,
+    form_cue: null,
+    default_alt_ids: [],
+    start_weight_lb: null,
+    start_note: null,
+    ...opts,
+  };
+}
+
+const OLDER = 'From older notes. Correct it after your first session.';
+
+export const EXERCISES: ExerciseDef[] = [
+  // Monday: Upper A
+  ex('bench-press', 'Barbell bench press', 'barbell', {
+    is_tracked: true,
+    default_alt_ids: ['db-bench-press', 'chest-press-machine'],
+    form_cue: 'Log the total including the bar. Use a spotter or safety arms; alone without them, use the chest press machine.',
+    start_weight_lb: 115,
+    start_note: 'Start 115 to 125 and build to 135 (your 135 was 45 per side).',
+  }),
+  ex('incline-press', 'Incline press (machine or barbell)', 'machine', {
+    default_alt_ids: ['incline-db-press', 'standing-chest-press'],
+  }),
+  ex('shoulder-press', 'Seated shoulder press (machine)', 'machine', {
+    default_alt_ids: ['seated-db-press', 'feet-elevated-push-up'],
+    start_weight_lb: 90,
+    start_note: 'Start 90 to 100 and build toward 120.',
+  }),
+  ex('lateral-raise', 'Lateral raise', 'dumbbell', {
+    default_alt_ids: ['cable-lateral-raise', 'machine-lateral-raise'],
+    start_weight_lb: 10,
+    start_note: `10 to 12.5 each. ${OLDER}`,
+  }),
+  ex('triceps-pushdown', 'Triceps pushdown', 'cable', {
+    default_alt_ids: ['assisted-dip', 'overhead-triceps-extension'],
+  }),
+
+  // Tuesday: Lower A
+  ex('squat', 'Barbell squat', 'barbell', {
+    is_tracked: true,
+    default_alt_ids: ['smith-squat', 'goblet-squat'],
+    form_cue: 'Total including the bar. Finish every set with about 2 reps left.',
+    start_weight_lb: 95,
+    start_note: 'Start 95 to 105 and build toward 135 (your 135 was for 6 to 8 reps).',
+  }),
+  ex('leg-press', 'Leg press', 'machine', {
+    default_alt_ids: ['hack-squat', 'walking-lunge'],
+    start_weight_lb: 170,
+    start_note: 'About 170. You said about 200 max; an older log said 210 to 230. Confirm which is right.',
+  }),
+  ex('seated-leg-curl', 'Seated leg curl', 'machine', {
+    default_alt_ids: ['lying-leg-curl', 'glute-bridge'],
+    start_weight_lb: 90,
+    start_note: OLDER,
+  }),
+  ex('seated-calf-raise', 'Seated calf raise', 'machine', {
+    default_alt_ids: ['standing-calf-raise', 'leg-press-calf-raise'],
+    start_weight_lb: 45,
+    start_note: OLDER,
+  }),
+
+  // Thursday: Upper B
+  ex('lat-pulldown', 'Lat pulldown', 'cable', {
+    is_tracked: true,
+    default_alt_ids: ['assisted-pull-up', 'db-pullover'],
+    form_cue: 'Chest up, pull elbows to your back pockets.',
+    start_weight_lb: 105,
+    start_note: `105 to 110. ${OLDER}`,
+  }),
+  ex('seated-cable-row', 'Seated cable row', 'cable', {
+    default_alt_ids: ['chest-supported-row', 'one-arm-db-row'],
+    start_weight_lb: 100,
+    start_note: `100 to 110. ${OLDER}`,
+  }),
+  ex('reverse-fly', 'Reverse fly', 'dumbbell', {
+    default_alt_ids: ['face-pull', 'reverse-pec-deck'],
+    start_weight_lb: 7.5,
+    start_note: `7.5 to 10 each. ${OLDER}`,
+  }),
+  ex('ez-bar-curl', 'EZ-bar curl', 'barbell', {
+    increment_lb: 2.5,
+    default_alt_ids: ['db-curl', 'preacher-curl-machine'],
+    start_weight_lb: 40,
+    start_note: OLDER,
+  }),
+  ex('hammer-curl', 'Hammer curl', 'dumbbell', {
+    default_alt_ids: ['cable-rope-hammer-curl', 'db-curl'],
+    start_weight_lb: 15,
+    start_note: OLDER,
+  }),
+
+  // Friday: Lower B
+  ex('good-morning', 'Good morning', 'barbell', {
+    is_tracked: true,
+    default_alt_ids: ['db-rdl', 'weighted-back-extension'],
+    form_cue: 'If your trainer has not checked your hinge, use the alternate until they do.',
+    start_weight_lb: 75,
+    start_note: OLDER,
+  }),
+  ex('romanian-deadlift', 'Romanian deadlift', 'barbell', {
+    is_tracked: true,
+    default_alt_ids: ['db-rdl', 'weighted-back-extension'],
+    form_cue: 'Soft knees, push your hips back, bar slides down your thighs; stop when your back would round. If your trainer has not checked your hinge, use the alternate until they do.',
+  }),
+  ex('leg-press-feet-high', 'Leg press, feet high on the plate', 'machine', {
+    default_alt_ids: ['hack-squat', 'goblet-squat'],
+  }),
+  ex('glute-bridge', 'Glute bridge', 'barbell', {
+    default_alt_ids: ['back-extension', 'cable-pull-through'],
+  }),
+  ex('hip-thrust', 'Hip thrust', 'barbell', {
+    default_alt_ids: ['back-extension', 'cable-pull-through'],
+    form_cue: 'Upper back on the bench, chin tucked, drive through your heels and pause with ribs down at the top.',
+  }),
+  ex('leg-extension', 'Leg extension', 'machine', {
+    default_alt_ids: ['walking-lunge', 'goblet-squat'],
+  }),
+
+  // Saturday: Shoulders, arms and abs
+  ex('standing-chest-press', 'Standing chest press (machine)', 'machine', {
+    default_alt_ids: ['pec-deck', 'push-up'],
+  }),
+  ex('overhead-triceps-extension', 'Overhead triceps extension', 'cable', {
+    default_alt_ids: ['triceps-pushdown', 'close-grip-bench-press'],
+  }),
+  ex('preacher-curl', 'Preacher curl (machine) or EZ-bar curl', 'machine', {
+    increment_lb: 2.5,
+    default_alt_ids: ['db-curl', 'hammer-curl'],
+  }),
+
+  // Alternates
+  ex('db-bench-press', 'Dumbbell bench press', 'dumbbell'),
+  ex('chest-press-machine', 'Chest press machine', 'machine'),
+  ex('incline-db-press', 'Incline dumbbell press', 'dumbbell'),
+  ex('seated-db-press', 'Seated dumbbell press', 'dumbbell'),
+  ex('feet-elevated-push-up', 'Feet-elevated push-ups', 'bodyweight'),
+  ex('cable-lateral-raise', 'Cable lateral raise', 'cable', { increment_lb: 2.5 }),
+  ex('machine-lateral-raise', 'Machine lateral raise', 'machine', { increment_lb: 2.5 }),
+  ex('assisted-dip', 'Assisted dips', 'machine'),
+  ex('smith-squat', 'Smith machine squat', 'machine'),
+  ex('goblet-squat', 'Goblet squat', 'dumbbell'),
+  ex('hack-squat', 'Hack squat machine', 'machine'),
+  ex('walking-lunge', 'Walking lunges', 'dumbbell'),
+  ex('lying-leg-curl', 'Lying leg curl', 'machine'),
+  ex('standing-calf-raise', 'Standing calf raise', 'machine'),
+  ex('leg-press-calf-raise', 'Calf raise on the leg press', 'machine'),
+  ex('assisted-pull-up', 'Assisted pull-up', 'machine'),
+  ex('db-pullover', 'Dumbbell pullover', 'dumbbell'),
+  ex('chest-supported-row', 'Chest-supported row machine', 'machine'),
+  ex('one-arm-db-row', 'One-arm dumbbell row', 'dumbbell', { start_weight_lb: 25, start_note: OLDER }),
+  ex('face-pull', 'Face pull', 'cable', { increment_lb: 2.5 }),
+  ex('reverse-pec-deck', 'Reverse pec deck', 'machine', { increment_lb: 2.5 }),
+  ex('db-curl', 'Dumbbell curl', 'dumbbell'),
+  ex('preacher-curl-machine', 'Preacher curl machine', 'machine', { increment_lb: 2.5 }),
+  ex('cable-rope-hammer-curl', 'Cable rope hammer curl', 'cable', { increment_lb: 2.5 }),
+  ex('db-rdl', 'Dumbbell Romanian deadlift', 'dumbbell'),
+  ex('weighted-back-extension', 'Weighted back extension', 'bodyweight'),
+  ex('back-extension', 'Back extension', 'bodyweight'),
+  ex('cable-pull-through', 'Cable pull-through', 'cable'),
+  ex('pec-deck', 'Pec deck or cable fly', 'machine'),
+  ex('push-up', 'Push-ups', 'bodyweight'),
+  ex('close-grip-bench-press', 'Close-grip bench press', 'barbell'),
+];
+
+type Row = [id: string, exercise: string, sets: number, repMin: number, repMax: number, rest: number, extra?: Partial<ProgramExerciseDef>];
+
+function day(weekday: number, rows: Row[]): ProgramExerciseDef[] {
+  return rows.map(([id, exercise_id, sets, rep_min, rep_max, rest_seconds, extra], i) => ({
+    id,
+    weekday,
+    exercise_id,
+    position: i + 1,
+    sets,
+    rep_min,
+    rep_max,
+    rest_seconds,
+    active_from_week: 1,
+    active_to_week: null,
+    swap_key: null,
+    ...extra,
+  }));
+}
+
+export const PROGRAM_EXERCISES: ProgramExerciseDef[] = [
+  ...day(1, [
+    ['mon-bench', 'bench-press', 4, 8, 10, BIG],
+    ['mon-incline', 'incline-press', 3, 8, 10, BIG],
+    ['mon-shoulder', 'shoulder-press', 3, 8, 10, BIG],
+    ['mon-lateral', 'lateral-raise', 3, 12, 15, SMALL],
+    ['mon-pushdown', 'triceps-pushdown', 3, 10, 12, SMALL],
+  ]),
+  ...day(2, [
+    ['tue-squat', 'squat', 4, 8, 10, BIG],
+    ['tue-leg-press', 'leg-press', 3, 10, 12, BIG],
+    ['tue-leg-curl', 'seated-leg-curl', 3, 10, 12, SMALL],
+    ['tue-calf', 'seated-calf-raise', 4, 12, 15, SMALL],
+  ]),
+  ...day(4, [
+    ['thu-pulldown', 'lat-pulldown', 4, 8, 12, BIG],
+    ['thu-row', 'seated-cable-row', 3, 10, 10, BIG],
+    ['thu-reverse-fly', 'reverse-fly', 3, 12, 15, SMALL],
+    ['thu-ez-curl', 'ez-bar-curl', 3, 8, 10, SMALL],
+    ['thu-hammer', 'hammer-curl', 2, 12, 12, SMALL],
+  ]),
+  // Position 1 and 3 on Friday change by week; both rows share the slot.
+  ...day(5, [
+    ['fri-hinge-gm', 'good-morning', 4, 8, 10, BIG, { active_to_week: 2, swap_key: 'rdl' }],
+    ['fri-leg-press', 'leg-press-feet-high', 3, 10, 12, BIG],
+    ['fri-bridge', 'glute-bridge', 3, 10, 12, BIG, { active_to_week: 6, swap_key: 'hip-thrust' }],
+    ['fri-leg-ext', 'leg-extension', 3, 12, 15, SMALL],
+  ]),
+  {
+    id: 'fri-hinge-rdl', weekday: 5, exercise_id: 'romanian-deadlift', position: 1, sets: 4, rep_min: 8, rep_max: 10,
+    rest_seconds: BIG, active_from_week: 3, active_to_week: null, swap_key: 'rdl',
+  },
+  {
+    id: 'fri-hip-thrust', weekday: 5, exercise_id: 'hip-thrust', position: 3, sets: 3, rep_min: 10, rep_max: 12,
+    rest_seconds: BIG, active_from_week: 7, active_to_week: null, swap_key: 'hip-thrust',
+  },
+  ...day(6, [
+    ['sat-chest-press', 'standing-chest-press', 3, 10, 12, BIG],
+    ['sat-lateral', 'lateral-raise', 4, 12, 15, SMALL],
+    ['sat-overhead-ext', 'overhead-triceps-extension', 3, 10, 12, SMALL],
+    ['sat-preacher', 'preacher-curl', 3, 10, 12, SMALL],
+  ]),
+];
+
+export const PROGRAM_DAYS: ProgramDayDef[] = [
+  {
+    weekday: 1, name: 'Upper A: chest and shoulders', kind: 'lift',
+    finisher_json: [{ id: 'walk', kind: 'walk', minutes: 15 }],
+    abs_json: [
+      { id: 'abs-1', label: 'Cable crunch 3 × 12–15' },
+      { id: 'abs-2', label: 'Plank Tabata: 8 rounds, 20 s on / 10 s off' },
+    ],
+  },
+  {
+    weekday: 2, name: 'Lower A: quads', kind: 'lift',
+    finisher_json: [{ id: 'walk', kind: 'walk', minutes: 15, incline: '4–8%' }],
+    abs_json: [
+      { id: 'abs-1', label: 'Leg raise machine 3 × 12' },
+      { id: 'abs-2', label: 'Side crunch 3 × 12 each side' },
+    ],
+  },
+  {
+    weekday: 3, name: 'Cardio or rest', kind: 'cardio',
+    finisher_json: [{ id: 'walk', kind: 'walk', minutes: '30–40', easy: true, optional: true }],
+    abs_json: [],
+  },
+  {
+    weekday: 4, name: 'Upper B: back and biceps', kind: 'lift',
+    finisher_json: [
+      { id: 'hiit', kind: 'hiit', minutes: 8, detail: 'Bike or rower: 30 s hard (RPE 8, not all-out) / 30 s easy × 8. Alt: stair climber or ski erg.' },
+      { id: 'walk', kind: 'walk', minutes: 12 },
+    ],
+    abs_json: [
+      { id: 'abs-1', label: 'Crunch 3 × 25' },
+      { id: 'abs-2', label: 'Dead bug 3 × 10 each side' },
+    ],
+  },
+  {
+    weekday: 5, name: 'Lower B: hamstrings and glutes', kind: 'lift',
+    finisher_json: [{ id: 'walk', kind: 'walk', minutes: 15, incline: '4–8%' }],
+    abs_json: [],
+  },
+  {
+    weekday: 6, name: 'Shoulders, arms and abs', kind: 'lift',
+    finisher_json: [
+      { id: 'hiit', kind: 'hiit', minutes: 10, detail: 'Treadmill: 30 s hard run / 30 s walk × 10. Alt: bike.' },
+      { id: 'walk', kind: 'walk', minutes: 10 },
+    ],
+    abs_json: [
+      { id: 'abs-1', label: 'Cable crunch 3 × 15' },
+      { id: 'abs-2', label: 'Leg raise 3 × 12' },
+    ],
+  },
+  {
+    weekday: 7, name: 'Rest, or easy run', kind: 'rest',
+    finisher_json: [{ id: 'run', kind: 'run', minutes: '20–30', detail: 'Easy, conversational pace, or walk instead. Skip it if your legs are sore.', optional: true }],
+    abs_json: [],
+  },
+];
+
+export const ABS_ALTERNATES: Record<number, string> = {
+  1: 'Alts: weighted crunch; forearm plank',
+  2: 'Alts: lying leg raise; side plank 3 × 30 s',
+  4: 'Alts: decline crunch; hollow body hold',
+  6: 'Alts: weighted crunch; reverse crunch',
+};
+
+/** Scheduled one-at-a-time exercise changes (section 2). */
+export const SCHEDULED_CHANGES = [
+  {
+    key: 'rdl', week: 3, title: 'Romanian deadlift replaces good morning',
+    cue: 'Friday. Practice it first after warm-up, light. Soft knees, hips back, flat back, bar close to your legs. Use the alternate until your trainer has checked your hinge.',
+  },
+  {
+    key: 'kettlebell-swing', week: 5, title: 'Kettlebell swings for some Saturday HIIT rounds',
+    cue: 'Saturday. Hinge, do not squat: snap your hips forward and let the bell float to chest height. Start light.',
+  },
+  {
+    key: 'hip-thrust', week: 7, title: 'Hip thrust replaces glute bridge',
+    cue: 'Friday. Upper back on the bench, chin tucked, drive through your heels and pause at the top with ribs down.',
+  },
+] as const;
+
+/** The four lifts whose top set is logged explicitly and charted. */
+export const TRACKED_LIFTS = [
+  { key: 'bench', label: 'Bench press', exerciseIds: ['bench-press'] },
+  { key: 'squat', label: 'Squat', exerciseIds: ['squat'] },
+  { key: 'pulldown', label: 'Lat pulldown', exerciseIds: ['lat-pulldown'] },
+  { key: 'hinge', label: 'Good morning / RDL', exerciseIds: ['good-morning', 'romanian-deadlift'] },
+] as const;

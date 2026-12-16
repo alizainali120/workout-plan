@@ -1,3 +1,5 @@
-import Tracker from './tracker';
-import CloudGate from './cloud-gate';
-export default function Page() { return process.env.NEXT_PUBLIC_CLOUD_ENABLED === 'true' ? <CloudGate /> : <Tracker />; }
+import { AppShell } from '@/components/app/app-shell';
+
+export default function Page() {
+  return <AppShell />;
+}
