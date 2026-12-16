@@ -8,7 +8,7 @@
  * - step_count → daily steps (summed per local day if samples arrive).
  * - sleep_analysis → daily sleep hours (aggregated "totalSleep" or "asleep").
  */
-import { localDateOf } from '../dates';
+import { localDateOf, zonedWallTimeToISO } from '../dates';
 
 export type HealthMeasurement = { measured_at: string; weight_lb?: number; body_fat_pct?: number };
 export type HealthActivity = { date: string; steps?: number; sleep_hours?: number };
@@ -41,9 +41,26 @@ const num = (v: unknown): number | null => {
 };
 
 /**
+ * A date as a Shortcut may format it: ISO 8601, or local wall time such as
+ * "Dec 12, 2026 at 12:43 PM" or "12/12/26, 12:43 PM" (read in the user's zone).
+ */
+export function parseShortcutDate(raw: unknown, timeZone: string): string | null {
+  const iso = parseHaeDate(raw);
+  if (iso || typeof raw !== 'string') return iso;
+  const cleaned = raw.replace(/[\u202f\u00a0]/g, ' ').replace(/\s+at\s+/i, ' ').trim();
+  if (!/\d/.test(cleaned) || /[+-]\d{2}:?\d{2}$|Z$|GMT|UTC/i.test(cleaned)) return null;
+  const d = new Date(`${cleaned} UTC`);
+  if (Number.isNaN(d.getTime())) return null;
+  const wall = d.toISOString().slice(0, 19);
+  return zonedWallTimeToISO(wall, timeZone);
+}
+
+/**
  * The flat payload an Apple Shortcut sends:
  * { "weight": 181.2, "weight_date": "2026-12-16T07:01:00-06:00", "body_fat": 18.5, "steps": 8123, "sleep_hours": 7.2 }
  * Every field is optional; numbers may arrive as text. Weight is in lb.
+ * Weight needs its own date: without one, the latest reading would be saved
+ * again under a new time on every run.
  */
 function parseShortcutPayload(input: Obj, timeZone: string, now: Date): HealthParse {
   const errors: string[] = [];
@@ -52,8 +69,11 @@ function parseShortcutPayload(input: Obj, timeZone: string, now: Date): HealthPa
   const weight = num(input.weight);
   const fat = num(input.body_fat);
   if (weight !== null || fat !== null) {
-    const at = parseHaeDate(input.weight_date) ?? now.toISOString();
-    const row: HealthMeasurement = { measured_at: at };
+    const at = parseShortcutDate(input.weight_date, timeZone);
+    if (!at) {
+      errors.push('weight_date: missing or unreadable, weight not saved');
+    }
+    const row: HealthMeasurement = { measured_at: at ?? '' };
     if (weight !== null) {
       if (weight > 0 && weight < 1000) row.weight_lb = Math.round(weight * 10) / 10;
       else errors.push('weight: out of range');
@@ -63,7 +83,7 @@ function parseShortcutPayload(input: Obj, timeZone: string, now: Date): HealthPa
       if (pct > 0 && pct <= 100) row.body_fat_pct = Math.round(pct * 100) / 100;
       else errors.push('body fat: out of range');
     }
-    if (row.weight_lb !== undefined || row.body_fat_pct !== undefined) measurements.push(row);
+    if (at && (row.weight_lb !== undefined || row.body_fat_pct !== undefined)) measurements.push(row);
   }
   const steps = num(input.steps);
   const sleep = num(input.sleep_hours);

@@ -54,15 +54,22 @@ describe('Apple Shortcut payload', () => {
     expect(r.measurements).toEqual([{ measured_at: '2026-12-16T13:01:00.000Z', weight_lb: 181.2, body_fat_pct: 18.5 }]);
     expect(r.activity).toEqual([{ date: '2026-12-16', steps: 8123, sleep_hours: 7.25 }]);
   });
-  it('uses the current time when no weight date is sent', () => {
-    expect(parseHealthPayload({ weight: 180 }, 'America/Chicago', now).measurements[0].measured_at).toBe(now.toISOString());
+  it('skips weight without a readable date so reruns do not duplicate it', () => {
+    const r = parseHealthPayload({ weight: 180, steps: 10 }, 'America/Chicago', now);
+    expect(r.measurements).toEqual([]);
+    expect(r.errors[0]).toMatch(/weight_date/);
+  });
+  it('reads local date formats in the user time zone', () => {
+    for (const d of ['Dec 12, 2026 at 12:43 PM', '12/12/26, 12:43\u202fPM', 'December 12, 2026 12:43 PM']) {
+      expect(parseHealthPayload({ weight: 167.6, weight_date: d }, 'America/Chicago', now).measurements[0].measured_at, d).toBe('2026-12-12T18:43:00.000Z');
+    }
   });
   it('rejects an empty payload and out-of-range values', () => {
     expect(() => parseHealthPayload({}, 'America/Chicago', now)).toThrow(/Nothing to save/);
-    expect(parseHealthPayload({ weight: 5000 }, 'America/Chicago', now).errors).toContain('weight: out of range');
+    expect(parseHealthPayload({ weight: 5000, weight_date: '2026-12-16T07:00:00-06:00' }, 'America/Chicago', now).errors).toContain('weight: out of range');
   });
   it('accepts values with units and thousands separators', () => {
-    const r = parseHealthPayload({ weight: '181.2 lb', body_fat: '18.5%', steps: '8,123 steps' }, 'America/Chicago', now);
+    const r = parseHealthPayload({ weight: '181.2 lb', weight_date: '2026-12-16T07:00:00-06:00', body_fat: '18.5%', steps: '8,123 steps' }, 'America/Chicago', now);
     expect(r.measurements[0]).toMatchObject({ weight_lb: 181.2, body_fat_pct: 18.5 });
     expect(r.activity[0].steps).toBe(8123);
   });
