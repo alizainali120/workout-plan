@@ -1,16 +1,61 @@
 # Form: private fitness tracker
 
-A single-user, mobile-first workout tracker (installable PWA) for a 5-day lean-and-cut program. It opens to today's session, logs a whole workout offline in about 10 taps, and charts body weight, waist, InBody scans and four tracked lifts toward a target date.
+A single-user, mobile-first workout tracker (installable PWA) for a lean-and-cut program. It opens to the next workout in a rotation, logs a whole session offline in about 10 taps, adapts to how you actually train (skips, swaps, travel, tired days), and charts body weight, waist, main lifts, steps and calories.
+
+The full training plan and every rule the app uses to change it are written up for a coach in [`docs/TRAINING-PLAN.md`](docs/TRAINING-PLAN.md).
 
 Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts, Supabase (Postgres + Auth), Vercel.
 
 ## What it does
 
-- **Workout:** suggests the next workout in a rotation (Upper A → Lower A → Upper B → Lower B → Shoulders/arms), not by weekday, and rest after three training days in a row. **Change** picks any workout instead (the gym ones, Home bodyweight with Cindy, Core at home, Run or cardio, Rest) and the rotation continues from there; workouts can be renamed, and you can do more than one a day. Switches there: **Hotel gym** (dumbbell and bodyweight versions) and **Easy day** (one set fewer, no weight increases, no HIIT).
-- **Logging:** sets × rep range with last time's numbers and a suggested weight; tick sets, or **Same as last time** / **Log all sets**. **Skip** or **Swap** any exercise (alternates, or search everything). **Add exercise** shows what you add most, then suggestions, search, or a new exercise of your own. Cardio items log minutes, incline and speed; walk advice comes from your last walk, and anything off-plan (such as a very steep walk) gets a reminder then and next time.
-- **Progression:** double progression. When every set hits the top of the range with good form, it suggests +5 lb (+2.5 lb for raises, reverse fly, curls and dumbbells); bodyweight moves add reps instead. After two sessions in a row of falling reps it suggests a 5–10% drop. Otherwise it holds.
-- **Progress:** scale weight with a 7-day average, waist, main lifts and steps from Apple Health.
-- **Offline:** the app shell is cached by a service worker. Data and pending writes live in IndexedDB per account. Writes are idempotent (client-generated ids), so reconnecting never duplicates a set.
+**Workout screen**
+- **What to do today:** the next workout in a rotation (Upper A → Lower A → Upper B → Lower B → Shoulders/arms), not tied to the weekday. Rest is suggested after three training days in a row. "Then …" shows the next three.
+- **Change:** pick any workout instead: the five gym ones, **Home bodyweight** (pull-ups, push-ups, squats, lunges, knee raises, then Cindy), **Core at home**, **Run or cardio**, or **Rest**. The rotation continues from what you did. Workouts can be renamed, and you can do more than one a day ("Also today").
+- **Switches** in Change:
+  - **Hotel gym:** dumbbell or bodyweight versions of every exercise, equipment-free abs and HIIT.
+  - **Easy day:** one set fewer, no weight increases, no HIIT.
+- **Log something else:** a run, bike, swim, outdoor walk, rower or stairs on the side (minutes, plus incline and speed), without replacing the day's workout.
+- **Reminder cards** that stay until done or snoozed:
+  - waist check every 2 weeks;
+  - progress photos every 4 weeks.
+
+**Logging**
+- Sets × rep range with last time's numbers and a suggested weight. Tick sets, or tap **Same as last time** / **Log all sets**. A rest timer survives a locked phone.
+- **Skip** or **Swap** any exercise: listed alternates, or search every exercise.
+- **Add exercise** (gym days) or **Log an exercise** (rest, run and core days): what you add most, then suggestions, search, or a new exercise of your own.
+- **Cardio items** log minutes, incline and speed (rounds for HIIT and Cindy).
+  - Walk advice comes from your last walk: +1% incline up to 12%, then +0.1 mph up to 3.5.
+  - Off-plan sessions (a very steep walk, long HIIT, a very long run) get a reminder then and next time.
+- **Calories:** a finished workout shows an estimated calorie burn, and after lifting the app suggests protein.
+
+**Progression and coaching**
+- **Double progression:**
+  - every set at the top of the range with good form → +5 lb (+2.5 lb for raises, reverse fly, curls and dumbbells);
+  - two sessions in a row of falling reps → a 5–10% drop;
+  - otherwise hold;
+  - bodyweight moves add reps.
+- **Coaching rules:**
+  - an alternate picked 3 times running is offered as the new default;
+  - an accessory skipped 3 times is hidden and brought back every fourth skip;
+  - key lifts are only nudged, never hidden;
+  - the 2-week weight trend and weekly steps produce one line of advice each.
+- **Planned swaps by week**, counting from your first logged workout: Romanian deadlift (week 3), kettlebell swings in HIIT (week 5), hip thrust (week 7).
+- **A daily tip:** protein, sleep, water, walking after meals and so on.
+
+**Progress screen**
+- Scale weight (90 days) with a 7-day average.
+- Waist.
+- Main lifts (heaviest set each session).
+- Steps (14 days).
+- Calories burned: Apple Health active energy, plus estimates for logged workouts.
+
+**Reminders on your phone**
+- The Apple Health Shortcut (below) shows one notification at 5 PM when needed: no workout in 3+ days, waist check due, or a low step count.
+
+**Offline**
+- The app shell is cached by a service worker.
+- Data and pending writes live in IndexedDB per account.
+- Writes are idempotent (client-generated ids), so reconnecting never duplicates a set.
 
 ## Run locally
 
@@ -37,7 +82,7 @@ NEXT_PUBLIC_DEMO_MODE=1 npm run build && NEXT_PUBLIC_DEMO_MODE=1 npx next start 
 BASE_URL=http://localhost:3100 npm run test:smoke
 ```
 
-`npm test` includes unit tests for progression, schedule, Health parsing, and the offline outbox. It also runs the real migrations in an embedded Postgres (PGlite) to check row-level security, the signup lock, deduplication and Health ingestion.
+`npm test` includes unit tests for progression, schedule, the workout rotation, coaching rules, cardio advice, calorie estimates, reminders, Health parsing, and the offline outbox. It also runs the real migrations in an embedded Postgres (PGlite) to check row-level security, the signup lock, deduplication and Health ingestion.
 
 ## Environment variables
 
@@ -59,7 +104,7 @@ BASE_URL=http://localhost:3100 npm run test:smoke
    supabase link --project-ref <ref>
    supabase db push
    ```
-   This creates every table with row-level security (`user_id = auth.uid()`). A trigger rejects any new account once one exists, so sign-ups close after you sign in the first time.
+   This creates every table with row-level security (`user_id = auth.uid()`). Run it again after pulling new migrations (for example the flexible-workouts and active-energy ones). A trigger rejects any new account once one exists, so sign-ups close after you sign in the first time.
 3. **Auth → URL configuration:** set *Site URL* to `https://fitness.<your-domain>`. Add `https://fitness.<your-domain>/auth/confirm` and `http://localhost:3000/auth/confirm` to *Redirect URLs*.
 4. **Auth → Email templates → Magic link:** include the one-time code so you can sign in inside the Home Screen app (iOS gives it separate storage from Safari):
    ```html
@@ -72,12 +117,9 @@ BASE_URL=http://localhost:3100 npm run test:smoke
    ```sql
    update private.config set owner_email = 'you@example.com';
    ```
-7. Sign in once at `/login`. The program and starting weights are seeded automatically on first sign-in.
-8. Seed your InBody scans from the git-ignored file `data/private/inbody.json`:
-   ```bash
-   npm run seed:private
-   ```
-9. Scale readings arrive through Apple Health: turn on Apple Health in the VeSync app so it writes weight and body fat there, then set up the Apple Shortcut (below).
+7. Sign in once at `/login` and set a password (Settings → Account) so later sign-ins do not depend on email. The program and starting weights are seeded automatically, and new workouts and exercises are added on later loads without touching your changes.
+   - Locked out? `npm run login-link -- https://fitness.<your-domain>` prints a one-time sign-in code.
+8. Scale readings arrive through Apple Health: turn on Apple Health in the VeSync app so it writes weight and body fat there, then set up the Apple Shortcut (below).
 
 ## Vercel deployment and custom domain
 
@@ -98,7 +140,7 @@ Data path: VeSync scale → VeSync app → Apple Health → Shortcut → `POST /
 
 1. In the VeSync app, turn on Apple Health sharing.
 2. In this app: **Settings → Apple Health → Connect.** Copy the URL and the Authorization value; the token is shown once and only its SHA-256 hash is stored.
-3. In **Shortcuts**, create a shortcut named "Send to Form":
+3. In **Shortcuts**, create a shortcut (for example "Fitness data Transfer"):
    1. **Find Health Samples** where Type is *Weight*, sort by *Start Date*, *Latest First*, limit 1.
    2. **Format Date**: the sample's *Start Date*, format *ISO 8601*, include time.
    3. **Find Health Samples** where Type is *Body Fat Percentage*, latest first, limit 1.
@@ -120,4 +162,20 @@ The endpoint also still accepts Health Auto Export's REST API JSON (export versi
 
 ## Data model
 
-`settings`, `exercises`, `program_days`, `program_exercises`, `sessions`, `set_logs`, `body_measurements` (`source` = `scale` | `inbody` | `manual`, unique on source + time), `activity_daily`, `health_tokens`. See `supabase/migrations/`.
+- `settings`: time zone; `low_recovery_mode` is the Hotel gym switch.
+- `exercises`, plus any you create (`custom-…` ids).
+- `program_days`: workouts 1–9.
+  - 1, 2, 4, 5 and 6 are the gym rotation;
+  - 3 is Run or cardio, 7 Rest, 8 Home bodyweight, 9 Core at home.
+- `program_exercises`.
+- `sessions`: `checklist` holds ticked items plus:
+  - `extra:<exercise>` for added exercises;
+  - `skip:<slot>` for skips;
+  - `log:<item>` for cardio minutes, incline, speed and rounds;
+  - `mode:easy` for Easy day.
+- `set_logs`: added exercises use `extra-<exercise>` as the slot id.
+- `body_measurements` (`source` = `scale` | `inbody` | `manual`, unique on source + time).
+- `activity_daily`: steps, sleep, `active_kcal`.
+- `health_tokens`.
+
+See `supabase/migrations/`.
