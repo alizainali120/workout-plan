@@ -145,7 +145,7 @@ export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDo
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="truncate text-[17px] font-semibold leading-tight">{exercise.name}</h3>
+            <h3 className="line-clamp-2 text-[17px] font-semibold leading-tight">{exercise.name}</h3>
           </div>
           <p className="tabular mt-0.5 text-sm text-muted-foreground">
             {slot.sets} × {repLabel}

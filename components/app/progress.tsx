@@ -8,7 +8,6 @@ import { dailyWeights, rollingAverage, type Measurement } from '@/lib/metrics';
 import { TRACKED_LIFTS } from '@/lib/program/data';
 import { cn } from '@/lib/utils';
 import { fmt, topSetSeries } from '@/lib/workout';
-import { MondayCheckForm } from './body-forms';
 
 const RANGES = [
   { id: '30', label: '30D', days: 30 },
@@ -28,7 +27,6 @@ export function Progress() {
   const tz = data.settings.timezone;
   const today = todayIn(tz);
   const [range, setRange] = useState<(typeof RANGES)[number]['id']>('90');
-  const [form, setForm] = useState(false);
   const from = addDays(today, -RANGES.find((r) => r.id === range)!.days);
 
   const weights = rollingAverage(dailyWeights(data.measurements, tz)).filter((p) => p.date >= from);
@@ -52,14 +50,6 @@ export function Progress() {
           ))}
         </div>
       </header>
-
-      <button type="button" onClick={() => setForm(!form)} className={cn('h-12 w-full rounded-2xl border text-sm font-medium', form ? 'border-primary text-primary' : 'border-border')}>+ Weight / waist</button>
-      {form ? (
-        <Card title="Weight and waist">
-          <MondayCheckForm onSaved={() => setForm(false)} />
-        </Card>
-      ) : null}
-
       <Card title="Body weight" subtitle="Line is the 7-day average">
         {weights.length ? (
           <ResponsiveContainer width="100%" height={200}>
@@ -87,7 +77,7 @@ export function Progress() {
               <Line dataKey="waist" stroke="var(--chart-2)" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
-        ) : <Empty text="Measure on Monday mornings." />}
+        ) : <Empty text="The Workout screen asks for your waist every 2 weeks." />}
       </Card>
 
       <Card title="Main lifts" subtitle="Heaviest set each session">
@@ -100,7 +90,7 @@ export function Progress() {
 
       {activity.length ? (
         <Card title="Steps" subtitle="Apple Health · last 14 days">
-          <MiniBars title="Steps" data={activity} dataKey="steps" />
+          <StepsBars data={activity} today={today} />
         </Card>
       ) : null}
 
@@ -142,16 +132,16 @@ function MiniLine<T extends { date: string }>({ title, data, dataKey, color, uni
   );
 }
 
-function MiniBars<T extends { date: string }>({ title, data, dataKey }: { title: string; data: T[]; dataKey: keyof T & string }) {
-  const values = data.map((d) => Number(d[dataKey])).filter((v) => Number.isFinite(v) && v > 0);
-  const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+function StepsBars({ data, today }: { data: { date: string; steps: number | null }[]; today: string }) {
+  // Today is still in progress, so it is drawn but left out of the average.
+  const done = data.filter((d) => d.date < today && (d.steps ?? 0) > 0);
+  const avg = done.length ? done.reduce((a, b) => a + (b.steps ?? 0), 0) / done.length : null;
   return (
-    <div className="rounded-2xl bg-secondary/40 p-3">
-      <p className="text-xs text-muted-foreground">{title} · avg</p>
-      <p className="tabular text-xl font-bold">{avg === null ? '–' : dataKey === 'steps' ? Math.round(avg).toLocaleString() : fmt(avg)}</p>
-      <ResponsiveContainer width="100%" height={56}>
-        <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-          <Bar dataKey={dataKey as string} fill="var(--chart-2)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+    <div>
+      <p className="tabular text-2xl font-bold">{avg === null ? '–' : Math.round(avg).toLocaleString()}<span className="text-sm font-medium text-muted-foreground"> a day</span></p>
+      <ResponsiveContainer width="100%" height={64}>
+        <BarChart data={data} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
+          <Bar dataKey="steps" fill="var(--chart-2)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -165,10 +155,10 @@ function RecentEntries({ rows }: { rows: Measurement[] }) {
   const recent = rows
     .filter((m) => m.source === 'manual')
     .sort((a, b) => b.measured_at.localeCompare(a.measured_at))
-    .slice(0, 8);
+    .slice(0, 4);
   if (!recent.length) return null;
   return (
-    <Card title="Your entries" subtitle="Tap the bin twice to delete">
+    <Card title="Recent waist entries" subtitle="Tap the bin twice to delete">
       <ul className="divide-y divide-border">
         {recent.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-2.5 text-sm">

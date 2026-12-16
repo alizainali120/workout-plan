@@ -1,49 +1,72 @@
 'use client';
 import { useState } from 'react';
+import { Ruler } from 'lucide-react';
 import { toast } from 'sonner';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { useStore } from '@/lib/data/store';
+import { useData, useStore } from '@/lib/data/store';
+import { addDays, daysBetween, localDateOf, todayIn } from '@/lib/dates';
 
-const parse = (v: string) => (v.trim() === '' ? null : Number(v));
+const EVERY_DAYS = 14;
+const SNOOZE_DAYS = 2;
+const SNOOZE_KEY = 'waist-snooze-until';
 
-/** Monday morning: waist at the navel and body weight. Either is optional. */
-export function MondayCheckForm({ onSaved }: { onSaved?(): void }) {
+/** True when the last waist entry is 2+ weeks old and the reminder is not snoozed. */
+function useWaistDue(): boolean {
+  const data = useData();
+  const tz = data.settings.timezone;
+  const today = todayIn(tz);
+  const last = data.measurements
+    .filter((m) => m.waist_in !== null)
+    .map((m) => localDateOf(m.measured_at, tz))
+    .sort()
+    .at(-1);
+  if (last && daysBetween(last, today) < EVERY_DAYS) return false;
+  const snoozed = typeof window !== 'undefined' ? localStorage.getItem(SNOOZE_KEY) : null;
+  return !snoozed || snoozed <= today;
+}
+
+/** The fortnightly waist check. Stays on the Workout screen until saved or snoozed. */
+export function WaistCheckCard() {
+  const data = useData();
   const store = useStore();
+  const due = useWaistDue();
   const [waist, setWaist] = useState('');
-  const [weight, setWeight] = useState('');
+  const [hidden, setHidden] = useState(false);
 
   const save = () => {
-    const w = parse(waist);
-    const lb = parse(weight);
-    if ((w !== null && !(w > 15 && w < 70)) || (lb !== null && !(lb > 50 && lb < 600)) || (w === null && lb === null)) {
-      toast.error('Enter your waist in inches and/or weight in lb.');
-      return;
-    }
-    const now = new Date().toISOString();
+    const w = Number(waist);
+    if (!(w > 15 && w < 70)) return void toast.error('Enter your waist in inches, for example 33.5.');
     store.saveMeasurement({
-      id: crypto.randomUUID(), measured_at: now, source: 'manual', weight_lb: lb, waist_in: w,
+      id: crypto.randomUUID(), measured_at: new Date().toISOString(), source: 'manual', weight_lb: null, waist_in: w,
       body_fat_pct: null, skeletal_muscle_lb: null, body_fat_mass_lb: null, bmi: null,
     });
-    setWaist('');
-    setWeight('');
-    toast.success('Saved');
-    onSaved?.();
+    localStorage.removeItem(SNOOZE_KEY);
+    toast.success('Waist saved');
   };
 
+  const later = () => {
+    localStorage.setItem(SNOOZE_KEY, addDays(todayIn(data.settings.timezone), SNOOZE_DAYS));
+    setHidden(true);
+  };
+
+  if (!due || hidden) return null;
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="waist">Waist at navel (in)</Label>
-          <Input id="waist" inputMode="decimal" type="number" step="0.25" value={waist} onChange={(e) => setWaist(e.target.value)} className="h-12 rounded-xl text-lg" />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="weight">Weight (lb)</Label>
-          <Input id="weight" inputMode="decimal" type="number" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} className="h-12 rounded-xl text-lg" />
-        </div>
+    <section className="space-y-3 rounded-3xl border border-sky-400/30 bg-sky-400/10 p-4">
+      <p className="flex items-center gap-2 font-semibold"><Ruler className="size-4 text-sky-300" /> Waist check</p>
+      <p className="text-sm text-muted-foreground">Tape level at the navel, relaxed, after breathing out.</p>
+      <div className="flex gap-2">
+        <input
+          aria-label="Waist in inches"
+          inputMode="decimal"
+          type="number"
+          step="0.25"
+          placeholder="Inches"
+          value={waist}
+          onChange={(e) => setWaist(e.target.value)}
+          className="h-12 min-w-0 flex-1 rounded-xl border border-border bg-background px-4 text-lg outline-none focus:border-sky-300"
+        />
+        <button type="button" onClick={save} className="h-12 shrink-0 rounded-xl bg-sky-300 px-5 font-semibold text-black">Save</button>
       </div>
-            <button type="button" onClick={save} className="h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">Save</button>
-    </div>
+      <button type="button" onClick={later} className="text-sm text-muted-foreground">Later</button>
+    </section>
   );
 }

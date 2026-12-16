@@ -4,13 +4,13 @@ import { Check, Moon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useData, useStore } from '@/lib/data/store';
 import type { SessionRecord } from '@/lib/data/types';
-import { WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, isoWeekday, localDateOf, mondayOf, todayIn } from '@/lib/dates';
+import { WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, isoWeekday, mondayOf, todayIn } from '@/lib/dates';
 import { TRAVEL_ABS } from '@/lib/program/data';
 import { finishersFor, isLiftDay, newThisWeek, programWeek, slotsFor } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
 import { fmt, prefillFor, sessionCounts, trainingStart, weekProgress } from '@/lib/workout';
 import { insights, slotAdvice, slotOutcomes, type SlotAdvice } from '@/lib/coach';
-import { MondayCheckForm } from './body-forms';
+import { WaistCheckCard } from './body-forms';
 import { ExerciseCard } from './exercise-card';
 
 export function Today() {
@@ -55,8 +55,6 @@ export function Today() {
   const activeSlot = openSlot === null ? firstOpen : openSlot;
 
   const progress = weekProgress(data, today);
-  const showMondayCheck =
-    isoWeekday(today) === 1 && !data.measurements.some((m) => m.source === 'manual' && localDateOf(m.measured_at, tz) === today);
 
   const newSession = (patch: Partial<SessionRecord> = {}): SessionRecord => {
     const now = new Date().toISOString();
@@ -101,21 +99,14 @@ export function Today() {
     <div className="space-y-4">
       <header className="space-y-3 pt-1">
         <p className="tabular text-sm font-medium text-muted-foreground">
-          {`Week ${week}`} · {progress.done}/{progress.planned} this week
+          {weekday === isoWeekday(today) ? 'Today' : WEEKDAY_NAMES[weekday]} · Week {week} · {progress.done}/{progress.planned} done
           {low ? <span className="text-primary"> · Travel mode</span> : null}
         </p>
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight">
-          {weekday === isoWeekday(today) ? '' : `${WEEKDAY_NAMES[weekday]} · `}{day.name}
-        </h1>
+        <h1 className="text-2xl font-bold leading-tight tracking-tight">{day.name}</h1>
         <DayPicker today={today} selected={weekday} onSelect={(d) => { setWeekday(d); setOpenSlot(null); }} />
       </header>
 
-      {showMondayCheck && weekday === isoWeekday(today) ? (
-        <section className="rounded-3xl border border-primary/30 bg-card p-4">
-          <p className="mb-3 font-semibold">Monday weigh-in</p>
-          <MondayCheckForm />
-        </section>
-      ) : null}
+      <WaistCheckCard />
 
       {tips.map((t) => (
         <p key={t.text} className={cn('rounded-2xl px-4 py-3 text-sm', t.tone === 'good' ? 'bg-primary/10 text-primary' : 'bg-amber-300/10 text-amber-200')}>{t.text}</p>
@@ -251,10 +242,9 @@ function DayPicker({ today, selected, onSelect }: { today: string; selected: num
             className={cn(
               'flex h-14 flex-col items-center justify-center rounded-2xl text-xs font-medium',
               selected === d ? 'bg-foreground text-background' : 'bg-secondary/60 text-muted-foreground',
-              date === today && selected !== d && 'ring-1 ring-primary/60',
             )}
           >
-            <span>{WEEKDAY_SHORT[d]}</span>
+            <span className={cn(date === today && selected !== d && 'font-bold text-primary')}>{date === today ? 'Today' : WEEKDAY_SHORT[d]}</span>
             <span className={cn('mt-1 size-1.5 rounded-full', done ? 'bg-primary' : lift ? 'bg-muted-foreground/40' : 'bg-transparent')} />
           </button>
         );
