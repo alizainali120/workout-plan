@@ -483,8 +483,13 @@ function Checklist({ title, items, session, onToggle, onLog }: { title: string; 
                 {warn ? <p className="mt-1 text-sm text-amber-200">{warn}</p> : null}
               </div>
               {it.kind ? (
-                <button type="button" onClick={() => setLogging(logging === it.id ? null : it.id)} className="h-9 shrink-0 rounded-xl px-3 text-sm font-medium text-primary active:bg-accent">
-                  {log ? 'Edit' : 'Log'}
+                <button
+                  type="button"
+                  onClick={() => setLogging(logging === it.id ? null : it.id)}
+                  aria-expanded={logging === it.id}
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-xl border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary active:bg-primary/20"
+                >
+                  {log ? <Pencil className="size-3.5" /> : <Plus className="size-3.5" />} {log ? 'Edit' : 'Log'}
                 </button>
               ) : null}
             </div>
