@@ -1,6 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
+import { addDays, localDateOf } from '@/lib/dates';
+import type { AppData } from '@/lib/data/types';
 import { parseHealthPayload } from '@/lib/health/parse';
+import { reminder } from '@/lib/notify';
+import { recommend } from '@/lib/rotation';
 import { serviceClient } from '@/lib/supabase/server';
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -67,5 +71,47 @@ export async function POST(request: NextRequest) {
   });
   if (error) return json({ error: 'Could not save' }, 500);
 
-  return json({ ok: true, saved: counts, skipped: parsed.skipped, errors: parsed.errors.slice(0, 20) });
+  // Active calories are written separately so older databases still accept the rest.
+  const errors = parsed.errors.slice(0, 20);
+  for (const a of parsed.activity) {
+    if (a.active_kcal === undefined) continue;
+    const { error: kcalError } = await sb.from('activity_daily')
+      .upsert({ user_id: tokenRow.user_id, date: a.date, active_kcal: a.active_kcal }, { onConflict: 'user_id,date' });
+    if (kcalError) errors.push('active_kcal: not saved (run the latest database migration)');
+  }
+
+  let message = '';
+  try {
+    message = await nightlyReminder(sb, tokenRow.user_id, settings?.timezone ?? 'America/Chicago', parsed.activity);
+  } catch {
+    // A reminder is optional; the data is already saved.
+  }
+
+  return json({ ok: true, saved: counts, skipped: parsed.skipped, errors, message });
+}
+
+async function nightlyReminder(sb: ReturnType<typeof serviceClient>, userId: string, tz: string, activity: { date: string; steps?: number }[]) {
+  const today = localDateOf(new Date().toISOString(), tz);
+  const [{ data: sessions }, { data: days }, { data: waist }] = await Promise.all([
+    sb.from('sessions').select('id, date, program_day_id, started_at, finished_at, is_trainer_session, checklist')
+      .eq('user_id', userId).gte('date', addDays(today, -60)),
+    sb.from('program_days').select('weekday, name').eq('user_id', userId),
+    sb.from('body_measurements').select('measured_at').eq('user_id', userId).eq('source', 'manual')
+      .not('waist_in', 'is', null).order('measured_at', { ascending: false }).limit(1),
+  ]);
+  const ids = (sessions ?? []).map((s) => s.id);
+  const { data: sets } = ids.length
+    ? await sb.from('set_logs').select('session_id').eq('user_id', userId).in('session_id', ids)
+    : { data: [] as { session_id: string }[] };
+  const data = { sessions: sessions ?? [], sets: sets ?? [] } as unknown as AppData;
+  const withSets = new Set((sets ?? []).map((s) => s.session_id));
+  const done = (sessions ?? []).filter((s) => s.finished_at || withSets.has(s.id)).map((s) => s.date as string).sort();
+  const next = recommend(data, addDays(today, 1));
+  return reminder({
+    today,
+    lastWorkout: done.at(-1) ?? null,
+    nextName: (days ?? []).find((d) => d.weekday === next)?.name ?? 'your next workout',
+    lastWaist: waist?.[0] ? localDateOf(waist[0].measured_at, tz) : null,
+    stepsToday: activity.find((a) => a.date === today)?.steps ?? null,
+  });
 }

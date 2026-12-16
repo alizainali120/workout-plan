@@ -9,11 +9,13 @@ import { todayIn } from '@/lib/dates';
 import { CARDIO_EXTRAS, TRAVEL_ABS } from '@/lib/program/data';
 import { FIELDS, getLog, logKey, offPlan, summary, walkAdvice, walkHistory, type CardioKind } from '@/lib/cardio';
 import { finishersFor, newThisWeek, programWeek, slotsFor, type Slot } from '@/lib/program/schedule';
-import { GYM_ROTATION, HOME_ID, PICKER_ORDER, daysSince, recommend, upcoming } from '@/lib/rotation';
+import { CARDIO_ID, CORE_ID, GYM_ROTATION, HOME_ID, PICKER_ORDER, daysSince, recommend, upcoming } from '@/lib/rotation';
 import { cn } from '@/lib/utils';
 import { fmt, prefillFor, sessionCounts, trainingStart } from '@/lib/workout';
 import { insights, slotAdvice, slotOutcomes, type SlotAdvice } from '@/lib/coach';
-import { WaistCheckCard } from './body-forms';
+import { PhotoCheckCard, WaistCheckCard } from './body-forms';
+import { sessionKcal } from '@/lib/energy';
+import { tipFor } from '@/lib/tips';
 import { ExerciseCard } from './exercise-card';
 import { ExercisePicker } from './exercise-picker';
 
@@ -37,6 +39,7 @@ export function Today() {
   const [easyLocal, setEasyLocal] = useState(() => typeof window !== 'undefined' && localStorage.getItem(easyKey) === '1');
   const [changing, setChanging] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [other, setOther] = useState(false);
   const [openSlot, setOpenSlot] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [shown, setShown] = useState<Set<string>>(new Set());
@@ -47,7 +50,8 @@ export function Today() {
   const workoutId =
     (choice && dayIds.includes(choice) ? choice : null) ??
     todays.find((s) => !s.finished_at)?.program_day_id ??
-    todays[0]?.program_day_id ??
+    // A run or swim logged on the side does not replace today's workout.
+    todays.find((s) => s.program_day_id !== CARDIO_ID)?.program_day_id ??
     recommended;
 
   const day = program.days.find((d) => d.weekday === workoutId)!;
@@ -141,6 +145,18 @@ export function Today() {
     if (session) setChecks({ 'mode:easy': v });
   };
 
+  /** A run, swim or ride on its own, kept in today's Run or cardio session. */
+  const saveOther = (id: string, log: CardioLog) => {
+    const patch = { [id]: true, [logKey(id)]: log };
+    const existing = todays.find((s) => s.program_day_id === CARDIO_ID);
+    if (existing) store.saveSession({ ...existing, checklist: { ...existing.checklist, ...patch } }, data.sets.filter((s) => s.session_id === existing.id));
+    else store.saveSession(newSession({ program_day_id: CARDIO_ID, low_recovery: false, finished_at: new Date().toISOString(), checklist: patch }), []);
+    setOther(false);
+    const warn = offPlan(log);
+    if (warn) toast.warning(warn, { duration: 10000 });
+    else toast.success('Saved');
+  };
+
   const pick = (id: number) => {
     // Drop an empty, unfinished session of the workout being replaced.
     if (session && id !== workoutId && !session.finished_at && !sessionSets.length) store.deleteSession(session.id);
@@ -176,6 +192,7 @@ export function Today() {
     setConfirmDiscard(false);
   };
 
+  const kcal = session ? sessionKcal(data, session) : 0;
   const minutes = session?.finished_at ? Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60000) : 0;
   const next = upcoming(data, today, workoutId).map((id) => program.days.find((d) => d.weekday === id)?.name).filter(Boolean) as string[];
   const alsoToday = [...new Map(todays.filter((s) => s.program_day_id !== workoutId && sessionCounts(s, data.sets)).map((s) => [s.program_day_id, s])).values()];
@@ -211,11 +228,25 @@ export function Today() {
             ))}
           </p>
         ) : null}
+        {!other ? (
+          <button type="button" onClick={() => setOther(true)} className="flex items-center gap-1 text-sm font-medium text-primary">
+            <Plus className="size-4" /> Log something else (run, bike, swim, home)
+          </button>
+        ) : null}
       </header>
+
+      {other ? (
+        <OtherActivity
+          onSave={saveOther}
+          onPick={(id) => { setOther(false); pick(id); }}
+          onClose={() => setOther(false)}
+        />
+      ) : null}
 
       {changing ? <WorkoutPicker ids={dayIds} current={workoutId} recommended={recommended} today={today} easy={easy} onEasy={setEasy} onPick={pick} /> : null}
 
       <WaistCheckCard />
+      <PhotoCheckCard />
 
       {tips.map((t) => (
         <p key={t.text} className={cn('rounded-2xl px-4 py-3 text-sm', t.tone === 'good' ? 'bg-primary/10 text-primary' : 'bg-amber-300/10 text-amber-200')}>{t.text}</p>
@@ -252,7 +283,11 @@ export function Today() {
           {session.finished_at ? (
             <p className="flex items-center gap-2 rounded-2xl bg-primary/10 px-4 py-3 font-semibold text-primary">
               <Check className="size-5" /> Workout done{minutes > 0 && minutes < 300 ? ` · ${minutes} min` : ''}
+              {kcal > 0 ? ` · ≈ ${kcal} kcal` : ''}
             </p>
+          ) : null}
+          {session.finished_at && sessionSets.length ? (
+            <p className="rounded-2xl bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">Have 30–40 g of protein in the next couple of hours to help your muscles recover.</p>
           ) : null}
           <div className="space-y-3">{cards.map(renderCard)}</div>
           {hiddenList()}
@@ -279,6 +314,10 @@ export function Today() {
           </button>
         </>
       )}
+
+      <p className="rounded-2xl border border-border px-4 py-3 text-sm text-muted-foreground">
+        <span className="font-semibold text-foreground">Tip: </span>{tipFor(today)}
+      </p>
     </div>
   );
 
@@ -448,6 +487,32 @@ function WorkoutPicker({ ids, current, recommended, today, easy, onEasy, onPick 
 }
 
 const CARDIO_KIND: Record<string, CardioKind> = { 'cardio:run': 'run', 'cardio:treadmill': 'walk' };
+
+function OtherActivity({ onSave, onPick, onClose }: { onSave(id: string, log: CardioLog): void; onPick(workoutId: number): void; onClose(): void }) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const data = useData();
+  const has = (id: number) => data.program.days.some((d) => d.weekday === id);
+  const item = CARDIO_EXTRAS.find((c) => c.id === chosen);
+  return (
+    <section className="space-y-3 rounded-3xl border border-primary/30 bg-card p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">{item ? item.title : 'Log something else'}</h2>
+        <button type="button" onClick={onClose} className="h-9 rounded-xl px-3 text-sm text-muted-foreground active:bg-accent">Close</button>
+      </div>
+      {item ? (
+        <CardioForm kind={CARDIO_KIND[item.id] ?? 'other'} initial={{ kind: CARDIO_KIND[item.id] ?? 'other', minutes: 30 }} onSave={(log) => onSave(item.id, log)} />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          {CARDIO_EXTRAS.map((c) => (
+            <button key={c.id} type="button" onClick={() => setChosen(c.id)} className="h-12 rounded-2xl border border-border px-3 text-left text-sm font-medium active:bg-accent">{c.title}</button>
+          ))}
+          {has(HOME_ID) ? <button type="button" onClick={() => onPick(HOME_ID)} className="h-12 rounded-2xl border border-border px-3 text-left text-sm font-medium active:bg-accent">Home workout</button> : null}
+          {has(CORE_ID) ? <button type="button" onClick={() => onPick(CORE_ID)} className="h-12 rounded-2xl border border-border px-3 text-left text-sm font-medium active:bg-accent">Core at home</button> : null}
+        </div>
+      )}
+    </section>
+  );
+}
 
 type Item = {
   id: string;

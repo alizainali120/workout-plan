@@ -55,7 +55,7 @@ export async function loadAll(sb: SupabaseClient): Promise<AppData> {
     selectAll<SessionRecord>(sb, 'sessions', 'date'),
     selectAll<SetRecord>(sb, 'set_logs', 'logged_at'),
     selectAll<Measurement>(sb, 'body_measurements', 'measured_at'),
-    sb.from('activity_daily').select('date,steps,sleep_hours').order('date', { ascending: false }).limit(120).then(check),
+    sb.from('activity_daily').select('*').order('date', { ascending: false }).limit(120).then(check),
     sb.from('health_tokens').select('created_at,last_used_at').maybeSingle().then(check),
   ]);
   const s = settingsRow as Settings & Record<string, unknown>;
@@ -90,7 +90,7 @@ export async function loadAll(sb: SupabaseClient): Promise<AppData> {
       weight_lb: num(m.weight_lb), waist_in: num(m.waist_in), body_fat_pct: num(m.body_fat_pct),
       skeletal_muscle_lb: num(m.skeletal_muscle_lb), body_fat_mass_lb: num(m.body_fat_mass_lb), bmi: num(m.bmi),
     })),
-    activity: (activity as ActivityDay[]).map((a) => ({ ...a, sleep_hours: num(a.sleep_hours) })),
+    activity: (activity as ActivityDay[]).map((a) => ({ date: a.date, steps: a.steps, sleep_hours: num(a.sleep_hours), active_kcal: num(a.active_kcal) })),
     healthToken: (token as HealthTokenMeta) ?? null,
   };
 }

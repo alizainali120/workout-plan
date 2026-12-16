@@ -11,7 +11,7 @@
 import { localDateOf, zonedWallTimeToISO } from '../dates';
 
 export type HealthMeasurement = { measured_at: string; weight_lb?: number; body_fat_pct?: number };
-export type HealthActivity = { date: string; steps?: number; sleep_hours?: number };
+export type HealthActivity = { date: string; steps?: number; sleep_hours?: number; active_kcal?: number };
 export type HealthParse = { measurements: HealthMeasurement[]; activity: HealthActivity[]; skipped: number; errors: string[] };
 
 type Obj = Record<string, unknown>;
@@ -33,6 +33,7 @@ const WEIGHT = new Set(['body_mass', 'weight_body_mass']);
 const BODY_FAT = new Set(['body_fat_percentage']);
 const STEPS = new Set(['step_count']);
 const SLEEP = new Set(['sleep_analysis']);
+const ACTIVE = new Set(['active_energy']);
 const MAX_POINTS = 5000;
 
 const num = (v: unknown): number | null => {
@@ -90,13 +91,15 @@ function parseShortcutPayload(input: Obj, timeZone: string, now: Date): HealthPa
   }
   const steps = num(input.steps);
   const sleep = num(input.sleep_hours);
-  if (steps !== null || sleep !== null) {
+  const active = num(input.active_kcal ?? input.active_energy);
+  if (steps !== null || sleep !== null || active !== null) {
     const day: HealthActivity = { date: localDateOf(now.toISOString(), timeZone) };
     if (steps !== null && steps >= 0 && steps < 200_000) day.steps = Math.round(steps);
     if (sleep !== null && sleep >= 0 && sleep <= 24) day.sleep_hours = Math.round(sleep * 100) / 100;
+    if (active !== null && active >= 0 && active < 20_000) day.active_kcal = Math.round(active);
     activity.push(day);
   }
-  if (!measurements.length && !activity.length && !errors.length) throw new Error('Nothing to save: send weight, body_fat, steps or sleep_hours');
+  if (!measurements.length && !activity.length && !errors.length) throw new Error('Nothing to save: send weight, body_fat, steps, active_kcal or sleep_hours');
   return { measurements, activity, skipped: 0, errors };
 }
 
@@ -118,7 +121,7 @@ export function parseHealthPayload(input: unknown, timeZone = 'America/Chicago',
     }
     const name = metric.name;
     const units = typeof metric.units === 'string' ? metric.units.trim().toLowerCase() : '';
-    const known = WEIGHT.has(name) || BODY_FAT.has(name) || STEPS.has(name) || SLEEP.has(name);
+    const known = WEIGHT.has(name) || BODY_FAT.has(name) || STEPS.has(name) || SLEEP.has(name) || ACTIVE.has(name);
     if (!known) { skipped += metric.data.length; continue; }
 
     for (const point of metric.data) {
@@ -145,6 +148,12 @@ export function parseHealthPayload(input: unknown, timeZone = 'America/Chicago',
         const date = localDateOf(at, timeZone);
         const row = activity.get(date) ?? { date };
         row.steps = (row.steps ?? 0) + Math.round(qty);
+        activity.set(date, row);
+      } else if (ACTIVE.has(name)) {
+        const date = localDateOf(at, timeZone);
+        const row = activity.get(date) ?? { date };
+        const kcal = units === 'kj' ? qty / 4.184 : qty;
+        row.active_kcal = (row.active_kcal ?? 0) + Math.round(kcal);
         activity.set(date, row);
       } else if (WEIGHT.has(name)) {
         let lb = qty;

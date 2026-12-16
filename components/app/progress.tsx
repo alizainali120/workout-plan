@@ -8,6 +8,7 @@ import { dailyWeights, rollingAverage, type Measurement } from '@/lib/metrics';
 import { TRACKED_LIFTS } from '@/lib/program/data';
 import { cn } from '@/lib/utils';
 import { fmt, topSetSeries } from '@/lib/workout';
+import { dayKcal } from '@/lib/energy';
 
 const axis = { stroke: 'var(--muted-foreground)', fontSize: 11, tickLine: false, axisLine: false } as const;
 const tooltipStyle = {
@@ -79,6 +80,8 @@ export function Progress() {
         </Card>
       ) : null}
 
+      <EnergyCard activity={activity} today={today} />
+
       <RecentEntries rows={data.measurements} />
     </div>
   );
@@ -142,6 +145,31 @@ function StepsBars({ data, today }: { data: { date: string; steps: number | null
         </BarChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+/** Calories burned: Apple Health's Active Energy when synced, plus the app's estimate for logged workouts. */
+function EnergyCard({ activity, today }: { activity: { date: string; active_kcal?: number | null }[]; today: string }) {
+  const data = useData();
+  const past = activity.filter((a) => a.date < today && (a.active_kcal ?? 0) > 0);
+  const avg = past.length ? Math.round(past.reduce((s, a) => s + (a.active_kcal ?? 0), 0) / past.length) : null;
+  const week = Array.from({ length: 7 }, (_, i) => dayKcal(data, addDays(today, -i))).reduce((a, b) => a + b, 0);
+  if (avg === null && week === 0) return null;
+  return (
+    <Card title="Calories burned" subtitle="Estimates, for motivation rather than accounting">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-2xl bg-secondary/40 p-3">
+          <p className="text-xs text-muted-foreground">Active, per day</p>
+          <p className="tabular text-xl font-bold">{avg === null ? '–' : avg.toLocaleString()}<span className="text-sm font-medium text-muted-foreground"> kcal</span></p>
+          <p className="text-xs text-muted-foreground">{avg === null ? 'Add Active Energy to the Shortcut' : 'Apple Health, 14 days'}</p>
+        </div>
+        <div className="rounded-2xl bg-secondary/40 p-3">
+          <p className="text-xs text-muted-foreground">Workouts, last 7 days</p>
+          <p className="tabular text-xl font-bold">≈ {week.toLocaleString()}<span className="text-sm font-medium text-muted-foreground"> kcal</span></p>
+          <p className="text-xs text-muted-foreground">From what you logged</p>
+        </div>
+      </div>
+    </Card>
   );
 }
 

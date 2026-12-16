@@ -103,15 +103,18 @@ Data path: VeSync scale → VeSync app → Apple Health → Shortcut → `POST /
    2. **Format Date**: the sample's *Start Date*, format *ISO 8601*, include time.
    3. **Find Health Samples** where Type is *Body Fat Percentage*, latest first, limit 1.
    4. **Find Health Samples** where Type is *Steps*, Start Date *is today*, **Group By Day**, limit 1.
-   5. **Get Contents of URL**: the URL from step 2, Method **POST**, Header `Authorization` = the Authorization value, Request Body **JSON**:
+   5. **Find Health Samples** where Type is *Active Energy*, Start Date *is today*, **Group By Day**, limit 1.
+   6. **Get Contents of URL**: the URL from step 2, Method **POST**, Header `Authorization` = the Authorization value, Request Body **JSON**:
       - `weight` (Number) = Weight sample → *Value*
       - `weight_date` (Text) = Formatted Date
       - `body_fat` (Number) = Body Fat sample → *Value*
       - `steps` (Number) = Steps sample → *Value*
-   6. Run it once and allow Health access. Settings shows the last sync time.
+      - `active_kcal` (Number) = Active Energy sample → *Value*
+   7. **Get Dictionary Value** for key `message` in *Contents of URL*; **If** *Dictionary Value* *has any value* → **Show Notification** with *Dictionary Value*. This is the nightly reminder (no workout in 3+ days, waist check due, or a low step count); it is empty on most days.
+   8. Run it once and allow Health access. Settings shows the last sync time.
 4. **Automation → New → Time of Day**, for example 9:00 PM daily, **Run Immediately**, run "Send to Form".
 
-Health data is locked while the phone is locked, so a run with the phone locked may send nothing; tap the shortcut any time to sync by hand. Every field is optional and sending twice is harmless. Weight and body fat arrive as the **scale** series, steps go to daily activity, and InBody scans are entered by hand. To revoke access, tap **New token** in Settings.
+Health data is locked while the phone is locked, so a run with the phone locked may send nothing; tap the shortcut any time to sync by hand. Every field is optional and sending twice is harmless. Weight and body fat arrive as the **scale** series; steps and active calories go to daily activity. To revoke access, tap **New token** in Settings.
 
 The endpoint also still accepts Health Auto Export's REST API JSON (export version 2).
 

@@ -212,6 +212,8 @@ export const CARDIO_EXTRAS = [
   { id: 'cardio:bike', title: 'Bike' },
   { id: 'cardio:rower', title: 'Rower' },
   { id: 'cardio:stairs', title: 'Stair climber' },
+  { id: 'cardio:swim', title: 'Swim' },
+  { id: 'cardio:walk', title: 'Walk outside' },
 ];
 
 /**

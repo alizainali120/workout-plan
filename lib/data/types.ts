@@ -41,7 +41,7 @@ export type SetRecord = {
   logged_at: string;
 };
 
-export type ActivityDay = { date: string; steps: number | null; sleep_hours: number | null };
+export type ActivityDay = { date: string; steps: number | null; sleep_hours: number | null; active_kcal?: number | null };
 
 export type HealthTokenMeta = { created_at: string; last_used_at: string | null } | null;
 
