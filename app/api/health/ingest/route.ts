@@ -80,8 +80,11 @@ export async function POST(request: NextRequest) {
     if (kcalError) errors.push('active_kcal: not saved (run the latest database migration)');
   }
 
+  // Reminders only in the afternoon and early evening (noon to 8 PM local), so the
+  // late sync that saves the day's full totals stays silent.
   let message = '';
-  try {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: settings?.timezone ?? 'America/Chicago' }).format(new Date()));
+  if (hour >= 12 && hour < 20) try {
     message = await nightlyReminder(sb, tokenRow.user_id, settings?.timezone ?? 'America/Chicago', parsed.activity);
   } catch {
     // A reminder is optional; the data is already saved.

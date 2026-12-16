@@ -110,9 +110,9 @@ Data path: VeSync scale → VeSync app → Apple Health → Shortcut → `POST /
       - `body_fat` (Number) = Body Fat sample → *Value*
       - `steps` (Number) = Steps sample → *Value*
       - `active_kcal` (Number) = Active Energy sample → *Value*
-   7. **Get Dictionary Value** for key `message` in *Contents of URL*; **If** *Dictionary Value* *has any value* → **Show Notification** with *Dictionary Value*. This is the nightly reminder (no workout in 3+ days, waist check due, or a low step count); it is empty on most days.
+   7. **Get Dictionary Value** for key `message` in *Contents of URL*; **If** *Dictionary Value* *has any value* → **Show Notification** with *Dictionary Value*. This is the daily reminder (no workout in 3+ days, waist check due, or a low step count). It is only sent between noon and 8 PM, and is empty on most days.
    8. Run it once and allow Health access. Settings shows the last sync time.
-4. **Automation → New → Time of Day**, for example 9:00 PM daily, **Run Immediately**, run "Send to Form".
+4. **Automation → New → Time of Day**: 5:00 PM daily (reminders) and 9:00 PM daily (the day's full totals, no reminder), both **Run Immediately**, running the same shortcut.
 
 Health data is locked while the phone is locked, so a run with the phone locked may send nothing; tap the shortcut any time to sync by hand. Every field is optional and sending twice is harmless. Weight and body fat arrive as the **scale** series; steps and active calories go to daily activity. To revoke access, tap **New token** in Settings.
 
