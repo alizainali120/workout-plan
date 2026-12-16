@@ -10,6 +10,7 @@ import { formatShortDate, todayIn } from '@/lib/dates';
 import { parseScaleCsv, type ParseResult } from '@/lib/import/scale-csv';
 import { SCHEDULED_CHANGES } from '@/lib/program/data';
 import { programWeek } from '@/lib/program/schedule';
+import { browserClient } from '@/lib/supabase/browser';
 import { DEMO_MODE } from '@/lib/supabase/env';
 
 export function SettingsScreen() {
@@ -76,6 +77,7 @@ export function SettingsScreen() {
 
       <Section title="Account">
         <p className="text-sm text-muted-foreground">{store.email}</p>
+        {!DEMO_MODE ? <PasswordForm /> : null}
         {confirmSignOut && store.pending > 0 ? (
           <p className="text-sm text-destructive">{store.pending} unsynced change(s) on this device will be lost. Tap again to sign out anyway.</p>
         ) : null}
@@ -89,6 +91,32 @@ export function SettingsScreen() {
         <p className="text-xs text-muted-foreground">Signing out removes your data from this device. It stays in your account.</p>
       </Section>
     </div>
+  );
+}
+
+function PasswordForm() {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 10) return void toast.error('Use at least 10 characters.');
+    setBusy(true);
+    const { error } = await browserClient().auth.updateUser({ password });
+    setBusy(false);
+    if (error) toast.error(error.message);
+    else {
+      setPassword('');
+      toast.success('Password saved. You can now sign in without email.');
+    }
+  };
+  return (
+    <form onSubmit={save} className="space-y-2">
+      <Label htmlFor="new-password">Password (sign in without email)</Label>
+      <div className="flex gap-2">
+        <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 10 characters" className="h-12 rounded-xl text-base" />
+        <button disabled={busy || !password} className="h-12 shrink-0 rounded-xl bg-secondary px-4 font-medium disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+      </div>
+    </form>
   );
 }
 

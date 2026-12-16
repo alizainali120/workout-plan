@@ -8,7 +8,7 @@ export default function LoginPage() {
       <div className="space-y-2">
         <div className="grid size-14 place-items-center rounded-2xl bg-primary text-2xl font-black text-primary-foreground">F</div>
         <h1 className="text-3xl font-bold tracking-tight">Form</h1>
-        <p className="text-muted-foreground">Private training log. Sign in with a one-time code.</p>
+        <p className="text-muted-foreground">Private training log.</p>
       </div>
       <LoginForm />
     </main>
