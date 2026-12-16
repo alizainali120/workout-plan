@@ -26,7 +26,7 @@ export function LoginForm() {
       options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
     });
     setBusy(false);
-    if (err) setError(/closed|not allowed|Database error/i.test(err.message) ? 'This app has an owner already. Sign-ups are closed.' : err.message);
+    if (err) setError(/closed|not allowed|Database error/i.test(err.message) ? 'This app has an owner already. Sign-ups are closed.' : /rate limit/i.test(err.message) ? 'Too many emails sent recently. Wait a while, or use a code you already have.' : err.message);
     else setStep('code');
   };
 
@@ -49,6 +49,9 @@ export function LoginForm() {
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <button disabled={busy} className="h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground disabled:opacity-60">
         {busy ? 'Sending…' : 'Email me a code'}
+      </button>
+      <button type="button" onClick={() => email.includes('@') ? (setError(null), setStep('code')) : setError('Enter your email first.')} className="h-11 w-full text-sm text-muted-foreground">
+        I already have a code
       </button>
     </form>
   ) : (

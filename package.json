@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:smoke": "node tests/e2e/smoke.mjs",
-    "seed:private": "node --env-file=.env.local scripts/seed-private.mjs"
+    "seed:private": "node --env-file=.env.local scripts/seed-private.mjs",
+    "login-link": "node --env-file=.env.local scripts/login-link.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
