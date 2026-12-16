@@ -36,7 +36,7 @@ const SLEEP = new Set(['sleep_analysis']);
 const MAX_POINTS = 5000;
 
 const num = (v: unknown): number | null => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number.parseFloat(v.replace(',', '.')) : NaN;
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number.parseFloat(v.replace(/,/g, '')) : NaN; // "8,123 steps", "181.2 lb"
   return Number.isFinite(n) ? n : null;
 };
 

@@ -61,4 +61,9 @@ describe('Apple Shortcut payload', () => {
     expect(() => parseHealthPayload({}, 'America/Chicago', now)).toThrow(/Nothing to save/);
     expect(parseHealthPayload({ weight: 5000 }, 'America/Chicago', now).errors).toContain('weight: out of range');
   });
+  it('accepts values with units and thousands separators', () => {
+    const r = parseHealthPayload({ weight: '181.2 lb', body_fat: '18.5%', steps: '8,123 steps' }, 'America/Chicago', now);
+    expect(r.measurements[0]).toMatchObject({ weight_lb: 181.2, body_fat_pct: 18.5 });
+    expect(r.activity[0].steps).toBe(8123);
+  });
 });
