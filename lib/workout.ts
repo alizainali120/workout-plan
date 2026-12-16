@@ -67,7 +67,6 @@ export function sessionCounts(s: SessionRecord, sets: SetRecord[]): boolean {
 export function weekProgress(data: AppData, today: string) {
   const monday = mondayOf(today);
   const sunday = addDays(monday, 6);
-  const lowRecovery = data.settings.low_recovery_mode;
   const done = new Set<string>();
   for (const s of data.sessions) {
     if (s.date < monday || s.date > sunday) continue;
@@ -80,8 +79,8 @@ export function weekProgress(data: AppData, today: string) {
   );
   return {
     done: done.size,
-    planned: plannedSessionsPerWeek(data.program, lowRecovery),
-    liftDays: [1, 2, 3, 4, 5, 6, 7].filter((d) => isLiftDay(data.program, d, lowRecovery)),
+    planned: plannedSessionsPerWeek(data.program),
+    liftDays: [1, 2, 3, 4, 5, 6, 7].filter((d) => isLiftDay(data.program, d)),
     doneWeekdays,
   };
 }

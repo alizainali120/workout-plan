@@ -1,5 +1,5 @@
 import { daysBetween, mondayOf } from '../dates';
-import { SCHEDULED_CHANGES } from './data';
+import { SCHEDULED_CHANGES, TRAVEL_SWAP } from './data';
 import type { FinisherItem, Program, ProgramDayDef, ProgramExerciseDef, Settings } from './types';
 
 /**
@@ -29,49 +29,56 @@ function slotActive(pe: ProgramExerciseDef, week: number, delayed: readonly stri
   return w >= pe.active_from_week && (pe.active_to_week === null || w <= pe.active_to_week);
 }
 
-export const LOW_RECOVERY_DAYS = [1, 2, 4];
-
-export function isLiftDay(program: Program, weekday: number, lowRecovery: boolean): boolean {
-  const day = program.days.find((d) => d.weekday === weekday);
-  if (!day || day.kind !== 'lift') return false;
-  return !lowRecovery || LOW_RECOVERY_DAYS.includes(weekday);
+export function isLiftDay(program: Program, weekday: number): boolean {
+  return program.days.find((d) => d.weekday === weekday)?.kind === 'lift';
 }
 
-export function plannedSessionsPerWeek(program: Program, lowRecovery: boolean): number {
-  return program.days.filter((d) => isLiftDay(program, d.weekday, lowRecovery)).length;
+export function plannedSessionsPerWeek(program: Program): number {
+  return program.days.filter((d) => isLiftDay(program, d.weekday)).length;
 }
 
 export type Slot = ProgramExerciseDef & { sets: number };
 
-/** The exercises to do on a weekday in a program week, in order. */
+/**
+ * The exercises to do on a weekday in a program week, in order. In travel mode
+ * (stored as low_recovery_mode) each one becomes its dumbbell or bodyweight version.
+ */
 export function slotsFor(program: Program, weekday: number, week: number, settings: Pick<Settings, 'delayed_swaps' | 'low_recovery_mode'>): Slot[] {
   return program.programExercises
     .filter((pe) => pe.weekday === weekday && slotActive(pe, week, settings.delayed_swaps))
     .sort((a, b) => a.position - b.position)
-    .map((pe) => ({ ...pe, sets: settings.low_recovery_mode ? Math.min(2, pe.sets) : pe.sets }));
+    .map((pe) => {
+      const travel = settings.low_recovery_mode ? TRAVEL_SWAP[pe.exercise_id] : undefined;
+      return travel && program.exercises[travel] ? { ...pe, exercise_id: travel } : pe;
+    });
 }
 
 export type FinisherView = { id: string; title: string; detail?: string; optional?: boolean };
 
-/** Finisher text for the week, honoring low-recovery mode and the week 1–2 incline rule. */
-export function finishersFor(day: ProgramDayDef, week: number, lowRecovery: boolean, delayed: readonly string[] = []): FinisherView[] {
+/** Finisher text for the week, honoring travel mode and the week 1–2 incline rule. */
+export function finishersFor(day: ProgramDayDef, week: number, travel: boolean, delayed: readonly string[] = []): FinisherView[] {
   const items: FinisherView[] = [];
   for (const f of day.finisher_json as FinisherItem[]) {
     if (f.kind === 'hiit') {
-      if (lowRecovery) continue;
+      if (travel) {
+        items.push({ id: f.id, title: `HIIT ${f.minutes} min`, detail: 'Treadmill or bike if there is one; otherwise high knees, jumping jacks or burpees. 30 s hard / 30 s easy.' });
+        continue;
+      }
       let detail = f.detail;
       if (day.weekday === 6 && isSwapActive('kettlebell-swing', Math.max(week, 1), delayed)) {
         detail = `${detail} From week 5 you may use kettlebell swings for some rounds.`;
       }
       items.push({ id: f.id, title: `HIIT ${f.minutes} min`, detail });
     } else if (f.kind === 'walk') {
-      const incline = lowRecovery ? '4–8%' : f.incline ?? (week <= 2 ? '6–10%' : '8–12%');
+      const incline = f.incline ?? (week <= 2 ? '6–10%' : '8–12%');
       const pace = f.easy ? 'easy pace' : '2.8–3.5 mph';
-      const note = !lowRecovery && !f.incline && week <= 2 ? ' (weeks 1–2: about 2 points lower)' : '';
+      const note = !f.incline && week <= 2 ? ' (weeks 1–2: about 2 points lower)' : '';
       items.push({
         id: f.id,
         title: `${f.easy ? 'Easy incline walk' : 'Incline walk'} ${f.minutes} min`,
-        detail: `${incline} at ${pace}${note}. No holding the rails; ease off for the last 2 min.`,
+        detail: travel
+          ? `Treadmill at ${incline} if the hotel has one; otherwise walk outside or take the stairs.`
+          : `${incline} at ${pace}${note}. No holding the rails; ease off for the last 2 min.`,
         optional: f.optional,
       });
     } else {

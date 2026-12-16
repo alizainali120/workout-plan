@@ -144,7 +144,7 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone }: Pr
           </div>
           <p className="tabular mt-0.5 text-sm text-muted-foreground">
             {slot.sets} × {repLabel}
-            {prefill.suggestion.weight_lb !== null ? ` · ${fmt(prefill.suggestion.weight_lb)} lb` : ''}
+            {prefill.suggestion.weight_lb === 0 ? ' · bodyweight' : prefill.suggestion.weight_lb !== null ? ` · ${fmt(prefill.suggestion.weight_lb)} lb` : ''}
             {doneCount > 0 && !complete ? ` · ${doneCount}/${slot.sets} done` : ''}
             {performedId !== base.id ? ' · swapped' : ''}
           </p>
@@ -167,7 +167,7 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone }: Pr
           <div className="space-y-2">
             <div className="grid grid-cols-[1.25rem_1.35fr_1fr_2.75rem] gap-2 px-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               <span>Set</span>
-              <span className="text-center">{exercise.equipment === 'dumbbell' ? 'lb each' : 'lb total'}</span>
+              <span className="text-center">{exercise.equipment === 'dumbbell' ? 'lb each' : exercise.equipment === 'bodyweight' ? 'lb added' : 'lb total'}</span>
               <span className="text-center">Reps</span>
               <span />
             </div>
@@ -199,11 +199,11 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone }: Pr
             </button>
           ) : null}
 
-          <div className="flex justify-end">
+          {alternates.length > 0 ? <div className="flex justify-end">
             <button type="button" onClick={() => setShowAlts((v) => !v)} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-primary active:bg-accent">
               <Repeat2 className="size-4" /> Swap
             </button>
-          </div>
+          </div> : null}
 
           {showAlts ? (
             <div className="grid gap-2">

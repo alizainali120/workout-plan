@@ -154,7 +154,7 @@ export const EXERCISES: ExerciseDef[] = [
   ex('chest-press-machine', 'Chest press machine', 'machine'),
   ex('incline-db-press', 'Incline dumbbell press', 'dumbbell'),
   ex('seated-db-press', 'Seated dumbbell press', 'dumbbell'),
-  ex('feet-elevated-push-up', 'Feet-elevated push-ups', 'bodyweight'),
+  ex('feet-elevated-push-up', 'Feet-elevated push-ups', 'bodyweight', { start_weight_lb: 0 }),
   ex('cable-lateral-raise', 'Cable lateral raise', 'cable', { increment_lb: 2.5 }),
   ex('machine-lateral-raise', 'Machine lateral raise', 'machine', { increment_lb: 2.5 }),
   ex('assisted-dip', 'Assisted dips', 'machine'),
@@ -179,9 +179,50 @@ export const EXERCISES: ExerciseDef[] = [
   ex('back-extension', 'Back extension', 'bodyweight'),
   ex('cable-pull-through', 'Cable pull-through', 'cable'),
   ex('pec-deck', 'Pec deck or cable fly', 'machine'),
-  ex('push-up', 'Push-ups', 'bodyweight'),
+  ex('push-up', 'Push-ups', 'bodyweight', { start_weight_lb: 0 }),
   ex('close-grip-bench-press', 'Close-grip bench press', 'barbell'),
+
+  // Travel versions: a pair of dumbbells, a bench or chair, and bodyweight.
+  ex('db-overhead-triceps', 'Dumbbell overhead triceps extension', 'dumbbell'),
+  ex('split-squat', 'Bulgarian split squat (rear foot on a bench)', 'dumbbell', { start_weight_lb: 0, start_note: 'Bodyweight first; hold dumbbells once 12 reps is easy.' }),
+  ex('sl-glute-bridge', 'Single-leg glute bridge', 'bodyweight', { start_weight_lb: 0 }),
+  ex('sl-calf-raise', 'Single-leg calf raise on a step', 'dumbbell', { start_weight_lb: 0 }),
+  ex('db-step-up', 'Dumbbell step-up', 'dumbbell'),
 ];
+
+/**
+ * Travel mode: what each gym exercise becomes in a hotel gym or room.
+ * Exercises missing from this map already need only dumbbells.
+ */
+export const TRAVEL_SWAP: Record<string, string> = {
+  'bench-press': 'db-bench-press',
+  'incline-press': 'feet-elevated-push-up',
+  'shoulder-press': 'seated-db-press',
+  'triceps-pushdown': 'db-overhead-triceps',
+  squat: 'goblet-squat',
+  'leg-press': 'split-squat',
+  'seated-leg-curl': 'sl-glute-bridge',
+  'seated-calf-raise': 'sl-calf-raise',
+  'lat-pulldown': 'db-pullover',
+  'seated-cable-row': 'one-arm-db-row',
+  'ez-bar-curl': 'db-curl',
+  'good-morning': 'db-rdl',
+  'romanian-deadlift': 'db-rdl',
+  'leg-press-feet-high': 'db-step-up',
+  'glute-bridge': 'sl-glute-bridge',
+  'hip-thrust': 'sl-glute-bridge',
+  'leg-extension': 'walking-lunge',
+  'standing-chest-press': 'push-up',
+  'overhead-triceps-extension': 'db-overhead-triceps',
+  'preacher-curl': 'db-curl',
+};
+
+/** Travel mode: abs without cables or machines, by weekday and item id. */
+export const TRAVEL_ABS: Record<number, Record<string, string>> = {
+  1: { 'abs-1': 'Crunch 3 × 15–20' },
+  2: { 'abs-1': 'Lying leg raise 3 × 12' },
+  6: { 'abs-1': 'Crunch 3 × 20', 'abs-2': 'Lying leg raise 3 × 12' },
+};
 
 type Row = [id: string, exercise: string, sets: number, repMin: number, repMax: number, rest: number, extra?: Partial<ProgramExerciseDef>];
 

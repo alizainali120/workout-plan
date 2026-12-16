@@ -4,7 +4,8 @@ import { Check, Moon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useData, useStore } from '@/lib/data/store';
 import type { SessionRecord } from '@/lib/data/types';
-import { WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, daysBetween, isoWeekday, localDateOf, mondayOf, todayIn } from '@/lib/dates';
+import { WEEKDAY_NAMES, WEEKDAY_SHORT, addDays, isoWeekday, localDateOf, mondayOf, todayIn } from '@/lib/dates';
+import { TRAVEL_ABS } from '@/lib/program/data';
 import { finishersFor, isLiftDay, newThisWeek, programWeek, slotsFor } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
 import { fmt, prefillFor, sessionCounts, weekProgress } from '@/lib/workout';
@@ -28,7 +29,7 @@ export function Today() {
 
   const day = program.days.find((d) => d.weekday === weekday)!;
   const low = settings.low_recovery_mode;
-  const liftDay = isLiftDay(program, weekday, low);
+  const liftDay = isLiftDay(program, weekday);
   const session = data.sessions
     .filter((s) => s.date === today && s.program_day_id === weekday)
     .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
@@ -36,13 +37,13 @@ export function Today() {
   const slots = slotsFor(program, weekday, week, { delayed_swaps: settings.delayed_swaps, low_recovery_mode: sessionLow });
   const sessionSets = session ? data.sets.filter((s) => s.session_id === session.id) : [];
   const finishers = finishersFor(day, week, sessionLow, settings.delayed_swaps);
-  const extras: Item[] = [...day.abs_json.map((a) => ({ id: a.id, title: a.label })), ...finishers];
+  const abs = day.abs_json.map((a) => ({ id: a.id, title: (sessionLow && TRAVEL_ABS[weekday]?.[a.id]) || a.label }));
+  const extras: Item[] = [...abs, ...finishers];
   const changes = newThisWeek(week, settings.delayed_swaps);
   const firstOpen = slots.find((sl) => sessionSets.filter((s) => s.program_exercise_id === sl.id).length < sl.sets)?.id ?? null;
   const activeSlot = openSlot === null ? firstOpen : openSlot;
 
   const progress = weekProgress(data, today);
-  const daysToTrip = daysBetween(today, settings.trip_start);
   const showMondayCheck =
     isoWeekday(today) === 1 && !data.measurements.some((m) => m.source === 'manual' && localDateOf(m.measured_at, tz) === today);
 
@@ -83,7 +84,6 @@ export function Today() {
     setConfirmDiscard(false);
   };
 
-  const title = liftDay || day.kind !== 'lift' ? day.name : 'Rest day';
   const minutes = session?.finished_at ? Math.round((Date.parse(session.finished_at) - Date.parse(session.started_at)) / 60000) : 0;
 
   return (
@@ -91,10 +91,10 @@ export function Today() {
       <header className="space-y-3 pt-1">
         <p className="tabular text-sm font-medium text-muted-foreground">
           {week === 0 ? 'Program starts soon' : `Week ${week}`} · {progress.done}/{progress.planned} this week
-          {daysToTrip > 0 ? ` · ${daysToTrip} days to trip` : ''}
+          {low ? <span className="text-primary"> · Travel mode</span> : null}
         </p>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight">
-          {weekday === isoWeekday(today) ? '' : `${WEEKDAY_NAMES[weekday]}: `}{title}
+          {weekday === isoWeekday(today) ? '' : `${WEEKDAY_NAMES[weekday]} · `}{day.name}
         </h1>
         <DayPicker today={today} selected={weekday} onSelect={(d) => { setWeekday(d); setOpenSlot(null); }} />
       </header>
@@ -116,7 +116,7 @@ export function Today() {
         <div className="space-y-3">
           <div className="flex items-center gap-3 rounded-3xl border border-border bg-card p-5">
             <Moon className="size-6 shrink-0 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">{low && day.kind === 'lift' ? 'Lighter week: rest today, or lift on Mon, Tue or Thu.' : 'Recovery day. A walk is a bonus.'}</p>
+            <p className="text-sm text-muted-foreground">Recovery day. A walk is a bonus.</p>
           </div>
           {finishers.length > 0 ? <Checklist title="Optional" items={finishers} checked={session?.checklist ?? {}} onToggle={toggleItem} /> : null}
         </div>
@@ -185,8 +185,8 @@ export function Today() {
                   <p className="tabular text-sm text-muted-foreground">{slot.sets} × {slot.rep_min === slot.rep_max ? slot.rep_min : `${slot.rep_min}–${slot.rep_max}`}</p>
                 </div>
                 <p className="tabular text-right text-lg font-semibold">
-                  {p.suggestion.weight_lb !== null ? fmt(p.suggestion.weight_lb) : '–'}
-                  <span className="ml-0.5 text-xs font-normal text-muted-foreground">lb</span>
+                  {p.suggestion.weight_lb === 0 ? 'BW' : p.suggestion.weight_lb !== null ? fmt(p.suggestion.weight_lb) : '–'}
+                  {p.suggestion.weight_lb !== 0 ? <span className="ml-0.5 text-xs font-normal text-muted-foreground">lb</span> : null}
                 </p>
               </div>
             );
@@ -207,7 +207,7 @@ function DayPicker({ today, selected, onSelect }: { today: string; selected: num
     <div className="grid grid-cols-7 gap-1.5" role="tablist" aria-label="Day">
       {[1, 2, 3, 4, 5, 6, 7].map((d) => {
         const date = addDays(monday, d - 1);
-        const lift = isLiftDay(data.program, d, data.settings.low_recovery_mode);
+        const lift = isLiftDay(data.program, d);
         const done = data.sessions.some((s) => s.program_day_id === d && s.date >= monday && s.date <= addDays(monday, 6) && sessionCounts(s, data.sets));
         return (
           <button

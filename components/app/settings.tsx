@@ -22,14 +22,10 @@ export function SettingsScreen() {
       <h1 className="pt-1 text-[28px] font-bold tracking-tight">Settings</h1>
 
       <Section title="Training">
-        <Row label="Lighter week" hint="For travel or poor sleep: Mon, Tue and Thu only, 2 sets each, no HIIT.">
-          <Switch checked={settings.low_recovery_mode} onCheckedChange={(v) => store.updateSettings({ low_recovery_mode: v })} aria-label="Lighter week" />
+        <Row label="Travel mode" hint="Hotel-gym version of every workout: dumbbells, a bench and bodyweight only. Turn it off when you are home.">
+          <Switch checked={settings.low_recovery_mode} onCheckedChange={(v) => store.updateSettings({ low_recovery_mode: v })} aria-label="Travel mode" />
         </Row>
         <DateField label="Program start (week 1)" value={settings.program_start_date} onChange={(v) => store.updateSettings({ program_start_date: v })} />
-        <div className="grid grid-cols-2 gap-3">
-          <DateField label="Trip starts" value={settings.trip_start} onChange={(v) => store.updateSettings({ trip_start: v })} />
-          <DateField label="Trip ends" value={settings.trip_end} onChange={(v) => store.updateSettings({ trip_end: v })} />
-        </div>
       </Section>
 
       {store.syncError ? (

@@ -60,21 +60,35 @@ describe('program content', () => {
   });
 });
 
-describe('low-recovery mode', () => {
-  const low = { ...base, low_recovery_mode: true };
-  it('shows only Mon, Tue and Thu with 2 sets each', () => {
-    expect([1, 2, 3, 4, 5, 6, 7].filter((d) => isLiftDay(program, d, true))).toEqual([1, 2, 4]);
-    expect(plannedSessionsPerWeek(program, true)).toBe(3);
-    expect(plannedSessionsPerWeek(program, false)).toBe(5);
-    expect(slotsFor(program, 1, 3, low).every((s) => s.sets === 2)).toBe(true);
+describe('travel mode', () => {
+  const travel = { ...base, low_recovery_mode: true };
+  it('keeps all five lift days and full sets', () => {
+    expect([1, 2, 3, 4, 5, 6, 7].filter((d) => isLiftDay(program, d))).toEqual([1, 2, 4, 5, 6]);
+    expect(plannedSessionsPerWeek(program)).toBe(5);
+    expect(slotsFor(program, 1, 3, travel).map((s) => s.sets)).toEqual(slotsFor(program, 1, 3, base).map((s) => s.sets));
   });
-  it('hides HIIT and sets the incline walk to 4–8%', () => {
+  it('uses only dumbbell and bodyweight exercises', () => {
+    for (const d of [1, 2, 4, 5, 6]) {
+      for (const w of [1, 3, 7]) {
+        for (const slot of slotsFor(program, d, w, travel)) {
+          expect(['dumbbell', 'bodyweight'], `${slot.id} → ${slot.exercise_id}`).toContain(program.exercises[slot.exercise_id].equipment);
+        }
+      }
+    }
+  });
+  it('keeps the slot ids so sets and reps stay the same', () => {
+    expect(slotsFor(program, 2, 3, travel).map((s) => s.id)).toEqual(slotsFor(program, 2, 3, base).map((s) => s.id));
+    expect(slotsFor(program, 2, 3, travel)[0].exercise_id).toBe('goblet-squat');
+  });
+  it('offers equipment-free HIIT and walks', () => {
     const thu = PROGRAM_DAYS.find((d) => d.weekday === 4)!;
     const items = finishersFor(thu, 3, true);
-    expect(items.map((i) => i.id)).toEqual(['walk']);
-    expect(items[0].detail).toContain('4–8%');
-    expect(finishersFor(thu, 3, false).map((i) => i.id)).toEqual(['hiit', 'walk']);
+    expect(items.map((i) => i.id)).toEqual(['hiit', 'walk']);
+    expect(items[0].detail).toContain('jumping jacks');
   });
+});
+
+describe('incline walk', () => {
   it('starts the incline about 2 points lower in weeks 1–2', () => {
     const mon = PROGRAM_DAYS.find((d) => d.weekday === 1)!;
     expect(finishersFor(mon, 1, false)[0].detail).toContain('6–10%');

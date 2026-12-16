@@ -50,6 +50,7 @@ export type Settings = {
   program_start_date: string;
   trip_start: string;
   trip_end: string;
+  /** Travel mode: hotel-friendly exercises. The column name is historical. */
   low_recovery_mode: boolean;
   units: 'lb';
   timezone: string;

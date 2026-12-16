@@ -31,9 +31,10 @@ async function selectAll<T>(sb: SupabaseClient, table: string, order: string): P
 
 /** Seeds the program on first sign-in. Safe to call repeatedly. */
 export async function seedIfNeeded(sb: SupabaseClient): Promise<void> {
+  // New exercises (such as travel versions) are added for existing accounts too.
+  check(await sb.from('exercises').upsert(EXERCISES, { onConflict: 'user_id,id', ignoreDuplicates: true }));
   const existing = check(await sb.from('settings').select('user_id').maybeSingle());
   if (existing) return;
-  check(await sb.from('exercises').upsert(EXERCISES, { onConflict: 'user_id,id', ignoreDuplicates: true }));
   check(await sb.from('program_days').upsert(PROGRAM_DAYS, { onConflict: 'user_id,weekday', ignoreDuplicates: true }));
   check(await sb.from('program_exercises').upsert(PROGRAM_EXERCISES, { onConflict: 'user_id,id', ignoreDuplicates: true }));
   check(await sb.from('settings').upsert({}, { onConflict: 'user_id', ignoreDuplicates: true }));
