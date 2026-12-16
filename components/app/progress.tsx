@@ -1,14 +1,14 @@
 'use client';
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Scatter, ComposedChart, Tooltip, XAxis, YAxis, Bar, BarChart } from 'recharts';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, ComposedChart, Tooltip, XAxis, YAxis, Bar, BarChart } from 'recharts';
 import { useData, useStore } from '@/lib/data/store';
 import { addDays, formatShortDate, localDateOf, todayIn } from '@/lib/dates';
 import { dailyWeights, rollingAverage, type Measurement } from '@/lib/metrics';
 import { TRACKED_LIFTS } from '@/lib/program/data';
 import { cn } from '@/lib/utils';
 import { fmt, topSetSeries } from '@/lib/workout';
-import { InBodyForm, MondayCheckForm } from './body-forms';
+import { MondayCheckForm } from './body-forms';
 
 const RANGES = [
   { id: '30', label: '30D', days: 30 },
@@ -28,7 +28,7 @@ export function Progress() {
   const tz = data.settings.timezone;
   const today = todayIn(tz);
   const [range, setRange] = useState<(typeof RANGES)[number]['id']>('90');
-  const [form, setForm] = useState<'monday' | 'inbody' | null>(null);
+  const [form, setForm] = useState(false);
   const from = addDays(today, -RANGES.find((r) => r.id === range)!.days);
 
   const weights = rollingAverage(dailyWeights(data.measurements, tz)).filter((p) => p.date >= from);
@@ -36,10 +36,6 @@ export function Progress() {
     .filter((m) => m.waist_in !== null)
     .map((m) => ({ date: localDateOf(m.measured_at, tz), waist: Number(m.waist_in) }))
     .filter((p) => p.date >= from)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const inbody = data.measurements
-    .filter((m) => m.source === 'inbody')
-    .map((m) => ({ date: localDateOf(m.measured_at, tz), bf: m.body_fat_pct, smm: m.skeletal_muscle_lb }))
     .sort((a, b) => a.date.localeCompare(b.date));
   const activity = [...data.activity].filter((a) => a.date >= addDays(today, -14)).sort((a, b) => a.date.localeCompare(b.date));
 
@@ -57,13 +53,10 @@ export function Progress() {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => setForm(form === 'monday' ? null : 'monday')} className={cn('h-12 rounded-2xl border text-sm font-medium', form === 'monday' ? 'border-primary text-primary' : 'border-border')}>+ Weight / waist</button>
-        <button type="button" onClick={() => setForm(form === 'inbody' ? null : 'inbody')} className={cn('h-12 rounded-2xl border text-sm font-medium', form === 'inbody' ? 'border-primary text-primary' : 'border-border')}>+ InBody scan</button>
-      </div>
+      <button type="button" onClick={() => setForm(!form)} className={cn('h-12 w-full rounded-2xl border text-sm font-medium', form ? 'border-primary text-primary' : 'border-border')}>+ Weight / waist</button>
       {form ? (
-        <Card title={form === 'monday' ? 'Weight and waist' : 'InBody scan'}>
-          {form === 'monday' ? <MondayCheckForm onSaved={() => setForm(null)} /> : <InBodyForm onSaved={() => setForm(null)} />}
+        <Card title="Weight and waist">
+          <MondayCheckForm onSaved={() => setForm(false)} />
         </Card>
       ) : null}
 
@@ -74,8 +67,9 @@ export function Progress() {
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="date" tickFormatter={tickDate} {...axis} minTickGap={32} />
               <YAxis domain={['dataMin - 1', 'dataMax + 1']} {...axis} tickFormatter={(v) => fmt(v, 0)} width={44} />
-              <Tooltip {...tooltipStyle} labelFormatter={(d) => formatShortDate(String(d))} formatter={(v, n) => [`${fmt(Number(v))} lb`, n === 'avg' ? '7-day avg' : 'Daily']} />
-              <Scatter dataKey="weight" fill="var(--muted-foreground)" opacity={0.5} r={2} isAnimationActive={false} />
+              <Tooltip {...tooltipStyle} labelFormatter={(d) => formatShortDate(String(d))} formatter={(v, n) => [`${fmt(Number(v))} lb`, n === 'avg' ? '7-day avg' : 'Weigh-in']} />
+              {/* Daily weigh-ins as dots only; a Scatter here adds a blank tooltip row. */}
+              <Line dataKey="weight" stroke="none" dot={{ r: 2.5, fill: 'var(--muted-foreground)', stroke: 'none', fillOpacity: 0.6 }} activeDot={false} isAnimationActive={false} />
               <Line dataKey="avg" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
@@ -96,15 +90,6 @@ export function Progress() {
         ) : <Empty text="Measure on Monday mornings." />}
       </Card>
 
-      <Card title="InBody" subtitle="From your scans">
-        {inbody.length ? (
-          <div className="grid grid-cols-2 gap-2">
-            <MiniLine title="Body fat %" data={inbody} dataKey="bf" color="var(--chart-3)" unit="%" />
-            <MiniLine title="Skeletal muscle" data={inbody} dataKey="smm" color="var(--chart-1)" unit=" lb" />
-          </div>
-        ) : <Empty text="Add a scan after your next InBody." />}
-      </Card>
-
       <Card title="Main lifts" subtitle="Heaviest set each session">
         <div className="grid grid-cols-2 gap-2">
           {TRACKED_LIFTS.map((t) => (
@@ -114,11 +99,8 @@ export function Progress() {
       </Card>
 
       {activity.length ? (
-        <Card title="Steps and sleep" subtitle="Apple Health · last 14 days">
-          <div className="grid grid-cols-2 gap-2">
-            <MiniBars title="Steps" data={activity} dataKey="steps" />
-            <MiniBars title="Sleep (h)" data={activity} dataKey="sleep_hours" />
-          </div>
+        <Card title="Steps" subtitle="Apple Health · last 14 days">
+          <MiniBars title="Steps" data={activity} dataKey="steps" />
         </Card>
       ) : null}
 
@@ -181,7 +163,7 @@ function RecentEntries({ rows }: { rows: Measurement[] }) {
   const data = useData();
   const [confirm, setConfirm] = useState<string | null>(null);
   const recent = rows
-    .filter((m) => m.source !== 'scale')
+    .filter((m) => m.source === 'manual')
     .sort((a, b) => b.measured_at.localeCompare(a.measured_at))
     .slice(0, 8);
   if (!recent.length) return null;
@@ -192,9 +174,7 @@ function RecentEntries({ rows }: { rows: Measurement[] }) {
           <li key={m.id} className="flex items-center gap-3 py-2.5 text-sm">
             <span className="w-14 shrink-0 text-muted-foreground">{formatShortDate(localDateOf(m.measured_at, data.settings.timezone))}</span>
             <span className="tabular min-w-0 flex-1 truncate">
-              {m.source === 'inbody'
-                ? `InBody ${fmt(m.body_fat_pct)}% · ${fmt(m.skeletal_muscle_lb)} lb SMM`
-                : [m.waist_in !== null ? `${fmt(m.waist_in, 2)} in` : null, m.weight_lb !== null ? `${fmt(m.weight_lb)} lb` : null].filter(Boolean).join(' · ')}
+              {[m.waist_in !== null ? `${fmt(m.waist_in, 2)} in` : null, m.weight_lb !== null ? `${fmt(m.weight_lb)} lb` : null].filter(Boolean).join(' · ')}
             </span>
             <button type="button" aria-label="Delete entry" onClick={() => (confirm === m.id ? store.deleteMeasurement(m.id!) : setConfirm(m.id!))}
               className={cn('grid size-10 place-items-center rounded-xl', confirm === m.id ? 'bg-destructive/20 text-destructive' : 'text-muted-foreground')}>

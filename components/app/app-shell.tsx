@@ -78,7 +78,9 @@ function Shell() {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-lg pb-[calc(9rem+env(safe-area-inset-bottom))]">
       <SyncPill />
-      <main className="px-4 pt-[max(env(safe-area-inset-top),1rem)]">
+      {/* Solid strip behind the status bar so scrolled content never blurs under it. */}
+      <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-background" />
+      <main className="px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)]">
         {tab === 'today' && <Today />}
         {tab === 'progress' && <Progress />}
         {tab === 'settings' && <SettingsScreen />}
