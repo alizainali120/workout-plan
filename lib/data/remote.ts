@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { EXERCISES, PROGRAM_DAYS, PROGRAM_EXERCISES } from '../program/data';
 import type { ExerciseDef, Program, ProgramDayDef, ProgramExerciseDef, Settings } from '../program/types';
 import type { Measurement } from '../metrics';
-import type { ActivityDay, AppData, HealthTokenMeta, Op, SessionRecord, SetRecord } from './types';
+import type { ActivityDay, AppData, Food, FoodLog, HealthTokenMeta, Op, SessionRecord, SetRecord } from './types';
 
 /** Thrown when the request never reached the server; the op stays queued. */
 export class OfflineError extends Error {}
@@ -16,6 +16,18 @@ function check<T>(res: { data: T; error: { message: string; code?: string } | nu
   }
   return res.data;
 }
+
+/** Reads a table that may not exist yet (migration not applied): empty instead of failing. */
+async function optional<T>(p: Promise<T[]>): Promise<T[]> {
+  try {
+    return await p;
+  } catch (e) {
+    if (e instanceof OfflineError) throw e;
+    return [];
+  }
+}
+
+const FOOD_DAYS = 120;
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -47,7 +59,8 @@ export async function seedIfNeeded(sb: SupabaseClient): Promise<void> {
 }
 
 export async function loadAll(sb: SupabaseClient): Promise<AppData> {
-  const [settingsRow, exercises, days, pes, sessions, sets, measurements, activity, token] = await Promise.all([
+  const since = new Date(Date.now() - FOOD_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const [settingsRow, exercises, days, pes, sessions, sets, measurements, activity, token, foods, foodLogs] = await Promise.all([
     sb.from('settings').select('*').single().then(check),
     selectAll<ExerciseDef>(sb, 'exercises', 'id'),
     selectAll<ProgramDayDef>(sb, 'program_days', 'weekday'),
@@ -57,6 +70,8 @@ export async function loadAll(sb: SupabaseClient): Promise<AppData> {
     selectAll<Measurement>(sb, 'body_measurements', 'measured_at'),
     sb.from('activity_daily').select('*').order('date', { ascending: false }).limit(120).then(check),
     sb.from('health_tokens').select('created_at,last_used_at').maybeSingle().then(check),
+    optional(selectAll<Food>(sb, 'foods', 'name')),
+    optional(sb.from('food_logs').select('*').gte('date', since).order('logged_at').limit(5000).then(check) as Promise<FoodLog[]>),
   ]);
   const s = settingsRow as Settings & Record<string, unknown>;
   const program: Program = {
@@ -91,6 +106,10 @@ export async function loadAll(sb: SupabaseClient): Promise<AppData> {
       skeletal_muscle_lb: num(m.skeletal_muscle_lb), body_fat_mass_lb: num(m.body_fat_mass_lb), bmi: num(m.bmi),
     })),
     activity: (activity as ActivityDay[]).map((a) => ({ date: a.date, steps: a.steps, sleep_hours: num(a.sleep_hours), active_kcal: num(a.active_kcal) })),
+    foods: foods.map((f) => ({ ...f, kcal: Number(f.kcal), protein_g: Number(f.protein_g), carbs_g: Number(f.carbs_g), fat_g: Number(f.fat_g) })),
+    foodLogs: foodLogs.map((l) => ({
+      ...l, servings: Number(l.servings), kcal: Number(l.kcal), protein_g: Number(l.protein_g), carbs_g: Number(l.carbs_g), fat_g: Number(l.fat_g),
+    })),
     healthToken: (token as HealthTokenMeta) ?? null,
   };
 }
@@ -139,6 +158,15 @@ export async function applyOp(sb: SupabaseClient, op: Op): Promise<void> {
       ));
       return;
     }
+    case 'food':
+      check(await sb.from('foods').upsert(op.row, { onConflict: 'id' }));
+      return;
+    case 'food-log':
+      check(await sb.from('food_logs').upsert(op.row, { onConflict: 'id' }));
+      return;
+    case 'delete-food-log':
+      check(await sb.from('food_logs').delete().eq('id', op.id));
+      return;
     case 'slot-exercise':
       check(await sb.from('program_exercises').update({ exercise_id: op.exercise_id }).eq('id', op.id));
       return;

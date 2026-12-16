@@ -168,7 +168,7 @@ export const EXERCISES: ExerciseDef[] = [
   ex('assisted-pull-up', 'Assisted pull-up', 'machine'),
   ex('db-pullover', 'Dumbbell pullover', 'dumbbell'),
   ex('chest-supported-row', 'Chest-supported row machine', 'machine'),
-  ex('one-arm-db-row', 'One-arm dumbbell row', 'dumbbell', { start_weight_lb: 25, start_note: OLDER }),
+  ex('one-arm-db-row', 'One-arm dumbbell row', 'dumbbell', { start_weight_lb: 25, start_note: OLDER, default_alt_ids: ['seated-cable-row', 'chest-supported-row'] }),
   ex('face-pull', 'Face pull', 'cable', { increment_lb: 2.5 }),
   ex('reverse-pec-deck', 'Reverse pec deck', 'machine', { increment_lb: 2.5 }),
   ex('db-curl', 'Dumbbell curl', 'dumbbell'),
@@ -203,7 +203,7 @@ export const EXERCISES: ExerciseDef[] = [
 ];
 
 /** Offered under "Add exercise" before you have added anything yourself. */
-export const SUGGESTED_EXTRAS = ['dip', 'pull-up', 'face-pull', 'hammer-curl', 'hanging-knee-raise', 'cable-crunch', 'kettlebell-swing', 'farmer-carry'];
+export const SUGGESTED_EXTRAS = ['dip', 'pull-up', 'face-pull', 'hammer-curl', 'hanging-knee-raise', 'cable-crunch', 'farmer-carry'];
 
 /** Cardio you can add to any workout. Ticked in the checklist. */
 export const CARDIO_EXTRAS = [
@@ -275,7 +275,8 @@ export const PROGRAM_EXERCISES: ProgramExerciseDef[] = [
     ['mon-incline', 'incline-press', 3, 8, 10, BIG],
     ['mon-shoulder', 'shoulder-press', 3, 8, 10, BIG],
     ['mon-lateral', 'lateral-raise', 3, 12, 15, SMALL],
-    ['mon-pushdown', 'triceps-pushdown', 3, 10, 12, SMALL],
+    // Back twice a week: a row here, a dumbbell row on Upper B.
+    ['mon-row', 'seated-cable-row', 3, 10, 12, BIG],
   ]),
   ...day(2, [
     ['tue-squat', 'squat', 4, 8, 10, BIG],
@@ -285,7 +286,7 @@ export const PROGRAM_EXERCISES: ProgramExerciseDef[] = [
   ]),
   ...day(4, [
     ['thu-pulldown', 'lat-pulldown', 4, 8, 12, BIG],
-    ['thu-row', 'seated-cable-row', 3, 10, 10, BIG],
+    ['thu-row', 'one-arm-db-row', 3, 10, 10, BIG],
     ['thu-reverse-fly', 'reverse-fly', 3, 12, 15, SMALL],
     ['thu-ez-curl', 'ez-bar-curl', 3, 8, 10, SMALL],
     ['thu-hammer', 'hammer-curl', 2, 12, 12, SMALL],
@@ -322,7 +323,7 @@ export const PROGRAM_EXERCISES: ProgramExerciseDef[] = [
 
 export const PROGRAM_DAYS: ProgramDayDef[] = [
   {
-    weekday: 1, name: 'Upper A: chest and shoulders', kind: 'lift',
+    weekday: 1, name: 'Upper A: chest, shoulders and back', kind: 'lift',
     finisher_json: [{ id: 'walk', kind: 'walk', minutes: 15 }],
     abs_json: [
       { id: 'abs-1', label: 'Cable crunch 3 × 12–15' },
@@ -333,7 +334,7 @@ export const PROGRAM_DAYS: ProgramDayDef[] = [
     weekday: 2, name: 'Lower A: quads', kind: 'lift',
     finisher_json: [{ id: 'walk', kind: 'walk', minutes: 15, incline: '4–8%' }],
     abs_json: [
-      { id: 'abs-1', label: 'Leg raise machine 3 × 12' },
+      { id: 'abs-1', label: 'Lying leg raise 3 × 12' },
       { id: 'abs-2', label: 'Side crunch 3 × 12 each side' },
     ],
   },
@@ -364,8 +365,9 @@ export const PROGRAM_DAYS: ProgramDayDef[] = [
   {
     weekday: 6, name: 'Shoulders, arms and abs', kind: 'lift',
     finisher_json: [
-      { id: 'hiit', kind: 'hiit', minutes: 10, detail: '10 rounds on the treadmill: run fast for 30 seconds, then walk for 30 seconds. Fast means about 8 out of 10 effort, not a flat-out sprint. A bike works too.' },
-      { id: 'walk', kind: 'walk', minutes: 10 },
+      // HIIT here starts in week 3; weeks 1–2 are a longer walk instead.
+      { id: 'hiit', kind: 'hiit', minutes: 10, from_week: 3, detail: '10 rounds on the treadmill: run fast for 30 seconds, then walk for 30 seconds. Fast means about 8 out of 10 effort, not a flat-out sprint. A bike works too.' },
+      { id: 'walk', kind: 'walk', minutes: 10, early_minutes: 20 },
     ],
     abs_json: [
       { id: 'abs-1', label: 'Cable crunch 3 × 15' },
@@ -379,7 +381,7 @@ export const PROGRAM_DAYS: ProgramDayDef[] = [
   },
   {
     weekday: 8, name: 'Home: bodyweight', kind: 'lift',
-    finisher_json: [{ id: 'cindy', kind: 'hiit', minutes: 20, title: 'Cindy: 20 min', detail: 'As many rounds as you can: 5 pull-ups, 10 push-ups, 15 air squats.' }],
+    finisher_json: [{ id: 'cindy', kind: 'hiit', minutes: 20, optional: true, title: 'Cindy: 20 min', detail: 'As many rounds as you can: 5 pull-ups, 10 push-ups, 15 air squats.' }],
     abs_json: [
       { id: 'abs-1', label: 'Plank 3 × 45 s' },
       { id: 'abs-2', label: 'Hollow hold 3 × 20–30 s' },
@@ -409,15 +411,11 @@ export const ABS_ALTERNATES: Record<number, string> = {
 export const SCHEDULED_CHANGES = [
   {
     key: 'rdl', week: 3, title: 'Romanian deadlift replaces good morning',
-    cue: 'Friday. Practice it first after warm-up, light. Soft knees, hips back, flat back, bar close to your legs. Use the alternate until your trainer has checked your hinge.',
-  },
-  {
-    key: 'kettlebell-swing', week: 5, title: 'Kettlebell swings for some Saturday HIIT rounds',
-    cue: 'Saturday. Hinge, do not squat: snap your hips forward and let the bell float to chest height. Start light.',
+    cue: 'Lower B. Start light. Soft knees, push your hips back, flat back, bar close to your legs. If your lower back rounds or aches, stay on good mornings for now.',
   },
   {
     key: 'hip-thrust', week: 7, title: 'Hip thrust replaces glute bridge',
-    cue: 'Friday. Upper back on the bench, chin tucked, drive through your heels and pause at the top with ribs down.',
+    cue: 'Lower B. Upper back on the bench, chin tucked, drive through your heels and pause at the top with ribs down.',
   },
 ] as const;
 

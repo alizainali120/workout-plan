@@ -42,6 +42,8 @@ export function recommend(data: AppData, today: string): number {
       .map((s) => s.date),
   );
   if ([1, 2, 3].every((n) => trained.has(addDays(today, -n)))) return REST_ID;
+  // At most 5 training days in any 7.
+  if ([1, 2, 3, 4, 5, 6].filter((n) => trained.has(addDays(today, -n))).length >= 5) return REST_ID;
   return nextGym(data, today);
 }
 

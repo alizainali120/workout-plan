@@ -34,7 +34,8 @@ beforeAll(async () => {
     grant usage on schema auth to anon, authenticated;
     grant usage on schema public to anon, authenticated, service_role;
   `);
-  for (const f of ['20261216000000_remove_superseded_schema.sql', '20261216000100_fitness_schema.sql', '20261217000000_flexible_workouts.sql']) {
+  for (const f of ['20261216000000_remove_superseded_schema.sql', '20261216000100_fitness_schema.sql', '20261217000000_flexible_workouts.sql',
+    '20261217000100_active_energy.sql', '20261217000200_plan_review_and_food.sql']) {
     await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
   }
 });
@@ -62,10 +63,12 @@ describe('row-level security', () => {
       insert into public.set_logs (client_id, session_id, program_exercise_id, performed_exercise_id, set_number, weight_lb, reps)
         values (gen_random_uuid(), '${SESSION}', 'mon-bench', 'bench-press', 1, 135, 10);
       insert into public.body_measurements (measured_at, source, weight_lb) values ('2025-01-06T13:00:00Z', 'scale', 180);
+      insert into public.foods (id, name, kcal, protein_g) values (gen_random_uuid(), 'Synthetic bar', 190, 21);
+      insert into public.food_logs (id, date, name, kcal) values (gen_random_uuid(), '2025-01-06', 'Synthetic bar', 190);
     `);
   });
 
-  const tables = ['settings', 'exercises', 'program_days', 'program_exercises', 'sessions', 'set_logs', 'body_measurements', 'activity_daily'];
+  const tables = ['settings', 'exercises', 'program_days', 'program_exercises', 'sessions', 'set_logs', 'body_measurements', 'activity_daily', 'foods', 'food_logs'];
 
   it('the owner sees their rows', async () => {
     expect((await as(OWNER, 'select * from public.set_logs')).rows).toHaveLength(1);

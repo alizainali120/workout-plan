@@ -61,7 +61,7 @@ export function Progress() {
               <Line dataKey="waist" stroke="var(--chart-2)" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
-        ) : <Empty text="The Workout screen asks for your waist every 2 weeks." />}
+        ) : <Empty text="The Workout screen asks for your waist every week." />}
       </Card>
 
       <Card title="Main lifts" subtitle="Heaviest set each session">

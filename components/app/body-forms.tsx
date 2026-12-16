@@ -5,11 +5,11 @@ import { toast } from 'sonner';
 import { useData, useStore } from '@/lib/data/store';
 import { addDays, daysBetween, localDateOf, todayIn } from '@/lib/dates';
 
-const EVERY_DAYS = 14;
+const EVERY_DAYS = 7;
 const SNOOZE_DAYS = 2;
 const SNOOZE_KEY = 'waist-snooze-until';
 
-/** True when the last waist entry is 2+ weeks old and the reminder is not snoozed. */
+/** True when the last waist entry is a week old and the reminder is not snoozed. */
 function useWaistDue(): boolean {
   const data = useData();
   const tz = data.settings.timezone;
@@ -24,7 +24,7 @@ function useWaistDue(): boolean {
   return !snoozed || snoozed <= today;
 }
 
-/** The fortnightly waist check. Stays on the Workout screen until saved or snoozed. */
+/** The weekly waist check. Stays on the Workout screen until saved or snoozed. */
 export function WaistCheckCard() {
   const data = useData();
   const store = useStore();

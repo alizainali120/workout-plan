@@ -1,16 +1,18 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CloudOff, Dumbbell, LineChart, Loader2, RefreshCw, Settings2 } from 'lucide-react';
+import { CloudOff, Dumbbell, LineChart, Utensils, Loader2, RefreshCw, Settings2 } from 'lucide-react';
 import { StoreProvider, useStore } from '@/lib/data/store';
 import { cn } from '@/lib/utils';
+import { FoodScreen } from './food';
 import { Progress } from './progress';
 import { RestTimerProvider } from './rest-timer';
 import { SettingsScreen } from './settings';
 import { Today } from './today';
 
-type Tab = 'today' | 'progress' | 'settings';
+type Tab = 'today' | 'food' | 'progress' | 'settings';
 const TABS: { id: Tab; label: string; icon: typeof Dumbbell }[] = [
   { id: 'today', label: 'Workout', icon: Dumbbell },
+  { id: 'food', label: 'Food', icon: Utensils },
   { id: 'progress', label: 'Progress', icon: LineChart },
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
@@ -82,11 +84,12 @@ function Shell() {
       <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-background" />
       <main className="px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)]">
         {tab === 'today' && <Today />}
+        {tab === 'food' && <FoodScreen />}
         {tab === 'progress' && <Progress />}
         {tab === 'settings' && <SettingsScreen />}
       </main>
       <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-lg grid-cols-3">
+        <div className="mx-auto grid max-w-lg grid-cols-4">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

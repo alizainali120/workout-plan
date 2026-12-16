@@ -68,6 +68,15 @@ export function walkAdvice(history: CardioLog[]): { text: string; warn?: boolean
   if (offPlan(last)) {
     return { warn: true, text: `Last time was ${incline}% at ${mph} mph, harder than planned. Today try 10% at 3.0 mph.`, target: { incline: 10, mph: 3 } };
   }
+  if (last.feel === 'hard') {
+    return { text: `Last time: ${incline}% at ${mph} mph felt hard. Repeat it today, or drop 1% if your legs are tired.`, target: { incline, mph } };
+  }
+  // Progress only after two walks at the same setting, neither of them hard.
+  const prev = history[history.indexOf(last) + 1];
+  const steady = prev && (n(prev.incline) ?? 6) === incline && (n(prev.mph) ?? 3) === mph && prev.feel !== 'hard';
+  if (!steady) {
+    return { text: `Last time: ${incline}% at ${mph} mph. Repeat it once more; if it feels about right, go up next time. No holding the rails.`, target: { incline, mph } };
+  }
   // Add 1% incline up to 12%, then 0.1 mph up to 3.5.
   const next = incline < 12 ? { incline: Math.min(12, incline + 1), mph } : { incline, mph: round1(Math.min(3.5, mph + 0.1)) };
   const same = next.incline === incline && next.mph === mph;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, PROGRAM_DAYS, PROGRAM_EXERCISES } from '@/lib/program/data';
-import { finishersFor, isLiftDay, newThisWeek, programWeek, slotsFor } from '@/lib/program/schedule';
+import { finishersFor, isLiftDay, pendingChanges, programWeek, slotsFor } from '@/lib/program/schedule';
 import type { Program } from '@/lib/program/types';
 
 const program: Program = { exercises: Object.fromEntries(EXERCISES.map((e) => [e.id, e])), days: PROGRAM_DAYS, programExercises: PROGRAM_EXERCISES };
@@ -20,31 +20,36 @@ describe('program weeks', () => {
 
 describe('scheduled swaps', () => {
   it('good morning weeks 1–2, Romanian deadlift from week 3', () => {
-    expect(ids(5, 2)[0]).toBe('good-morning');
-    expect(ids(5, 3)[0]).toBe('romanian-deadlift');
+    const yes = { ...base, delayed_swaps: ['ok:rdl', 'ok:hip-thrust'] };
+    expect(ids(5, 2, yes)[0]).toBe('good-morning');
+    expect(ids(5, 3, yes)[0]).toBe('romanian-deadlift');
   });
   it('glute bridge until week 6, hip thrust from week 7', () => {
-    expect(ids(5, 6)[2]).toBe('glute-bridge');
-    expect(ids(5, 7)[2]).toBe('hip-thrust');
+    const yes = { ...base, delayed_swaps: ['ok:rdl', 'ok:hip-thrust'] };
+    expect(ids(5, 6, yes)[2]).toBe('glute-bridge');
+    expect(ids(5, 7, yes)[2]).toBe('hip-thrust');
   });
-  it('a delayed swap keeps the old exercise', () => {
-    expect(ids(5, 4, { ...base, delayed_swaps: ['rdl'] })[0]).toBe('good-morning');
+  it('keeps the old exercise until you accept the new one', () => {
+    expect(ids(5, 4, { ...base, delayed_swaps: [] })[0]).toBe('good-morning');
+    expect(ids(5, 4, { ...base, delayed_swaps: ['ok:rdl'] })[0]).toBe('romanian-deadlift');
+    expect(ids(5, 2, { ...base, delayed_swaps: ['ok:rdl'] })[0]).toBe('good-morning');
   });
   it('always one exercise per Friday slot', () => {
     for (const week of [1, 2, 3, 6, 7, 10]) expect(ids(5, week)).toHaveLength(4);
   });
-  it('announces each new lift in its week', () => {
-    expect(newThisWeek(3, []).map((c) => c.key)).toEqual(['rdl']);
-    expect(newThisWeek(5, []).map((c) => c.key)).toEqual(['kettlebell-swing']);
-    expect(newThisWeek(7, ['hip-thrust'])).toEqual([]);
+  it('asks about each new lift from its week until answered', () => {
+    expect(pendingChanges(2, []).map((c) => c.key)).toEqual([]);
+    expect(pendingChanges(3, []).map((c) => c.key)).toEqual(['rdl']);
+    expect(pendingChanges(5, ['later:rdl:5']).map((c) => c.key)).toEqual([]);
+    expect(pendingChanges(7, ['ok:rdl']).map((c) => c.key)).toEqual(['hip-thrust']);
   });
 });
 
 describe('program content', () => {
   it('matches the plan', () => {
-    expect(ids(1, 1)).toEqual(['bench-press', 'incline-press', 'shoulder-press', 'lateral-raise', 'triceps-pushdown']);
+    expect(ids(1, 1)).toEqual(['bench-press', 'incline-press', 'shoulder-press', 'lateral-raise', 'seated-cable-row']);
     expect(ids(2, 1)).toEqual(['squat', 'leg-press', 'seated-leg-curl', 'seated-calf-raise']);
-    expect(ids(4, 1)).toEqual(['lat-pulldown', 'seated-cable-row', 'reverse-fly', 'ez-bar-curl', 'hammer-curl']);
+    expect(ids(4, 1)).toEqual(['lat-pulldown', 'one-arm-db-row', 'reverse-fly', 'ez-bar-curl', 'hammer-curl']);
     expect(ids(6, 1)).toEqual(['standing-chest-press', 'lateral-raise', 'overhead-triceps-extension', 'preacher-curl']);
     expect(ids(3, 1)).toEqual([]);
   });

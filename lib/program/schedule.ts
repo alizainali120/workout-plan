@@ -12,11 +12,14 @@ export function programWeek(date: string, startDate: string): number {
   return diff < 0 ? 0 : Math.floor(diff / 7) + 1;
 }
 
-/** A swap the owner delayed stays on the old exercise until un-delayed. */
-export function isSwapActive(swapKey: string, week: number, delayed: readonly string[]): boolean {
+/**
+ * A planned new lift switches in only once its week has come and you have
+ * said yes (stored as ok:<key> in settings.delayed_swaps, which holds choices).
+ */
+export function isSwapActive(swapKey: string, week: number, choices: readonly string[]): boolean {
   const change = SCHEDULED_CHANGES.find((c) => c.key === swapKey);
   if (!change) return true;
-  return week >= change.week && !delayed.includes(swapKey);
+  return week >= change.week && choices.includes(`ok:${swapKey}`);
 }
 
 function slotActive(pe: ProgramExerciseDef, week: number, delayed: readonly string[]): boolean {
@@ -51,10 +54,12 @@ export function slotsFor(program: Program, weekday: number, week: number, settin
 
 export type FinisherView = { id: string; kind: 'walk' | 'run' | 'hiit'; easy?: boolean; title: string; detail?: string; optional?: boolean };
 
-/** Finisher text for the week, honoring travel mode and the week 1–2 incline rule. */
-export function finishersFor(day: ProgramDayDef, week: number, travel: boolean, delayed: readonly string[] = []): FinisherView[] {
+/** Finisher text for the week, honoring travel mode, from_week and the shorter early walks. */
+export function finishersFor(day: ProgramDayDef, week: number, travel: boolean): FinisherView[] {
   const items: FinisherView[] = [];
   for (const f of day.finisher_json as FinisherItem[]) {
+    if (f.from_week && Math.max(week, 1) < f.from_week) continue;
+    const minutes = f.early_minutes && Math.max(week, 1) < 3 ? f.early_minutes : f.minutes;
     if (f.kind === 'hiit') {
       if (f.title) {
         items.push({ id: f.id, kind: 'hiit', title: f.title, detail: f.detail });
@@ -64,10 +69,7 @@ export function finishersFor(day: ProgramDayDef, week: number, travel: boolean, 
         items.push({ id: f.id, kind: 'hiit', title: `HIIT ${f.minutes} min`, detail: `${f.minutes} rounds of 30 seconds hard, 30 seconds easy. Treadmill or bike if there is one; otherwise high knees, jumping jacks or burpees.` });
         continue;
       }
-      let detail = f.detail;
-      if (day.weekday === 6 && isSwapActive('kettlebell-swing', Math.max(week, 1), delayed)) {
-        detail = `${detail} From week 5 you may use kettlebell swings for some rounds.`;
-      }
+      const detail = f.detail;
       items.push({ id: f.id, kind: 'hiit', title: `HIIT ${f.minutes} min`, detail });
     } else if (f.kind === 'walk') {
       const incline = f.incline ?? '8–12%';
@@ -75,7 +77,7 @@ export function finishersFor(day: ProgramDayDef, week: number, travel: boolean, 
         id: f.id,
         kind: 'walk',
         easy: f.easy || !!f.incline,
-        title: `${f.easy ? 'Easy walk' : 'Incline walk'} ${f.minutes} min`,
+        title: `${f.easy ? 'Easy walk' : 'Incline walk'} ${minutes} min`,
         detail: travel
           ? `Treadmill at ${incline} if the hotel has one; otherwise walk outside or take the stairs.`
           : f.easy ? 'Easy pace, little or no incline.' : f.incline ? `${incline} at an easy pace; your legs already worked today.` : `${incline} at 2.8–3.5 mph. No holding the rails.`,
@@ -89,8 +91,9 @@ export function finishersFor(day: ProgramDayDef, week: number, travel: boolean, 
 }
 
 /** Changes that take effect this week (or a delayed one released this week). */
-export function newThisWeek(week: number, delayed: readonly string[]) {
-  return SCHEDULED_CHANGES.filter((c) => c.week === week && !delayed.includes(c.key));
+/** New lifts that are due and not yet accepted; "Not yet" hides one until next week. */
+export function pendingChanges(week: number, choices: readonly string[]) {
+  return SCHEDULED_CHANGES.filter((c) => week >= c.week && !choices.includes(`ok:${c.key}`) && !choices.includes(`later:${c.key}:${week}`));
 }
 
 /** Changes whose week has arrived; the owner can delay them. */

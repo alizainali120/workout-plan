@@ -5,7 +5,8 @@
 import { addDays, todayIn } from '../dates';
 import { EXERCISES, PROGRAM_DAYS, PROGRAM_EXERCISES } from '../program/data';
 import type { Measurement } from '../metrics';
-import type { AppData, SessionRecord, SetRecord } from './types';
+import { logFrom, STARTERS } from '../food';
+import type { AppData, Food, SessionRecord, SetRecord } from './types';
 
 function seeded(seed: number) {
   let s = seed;
@@ -78,6 +79,8 @@ export function demoData(timeZone = 'America/Chicago'): AppData {
     }
   }
 
+  const foods: Food[] = STARTERS.map((f, i) => ({ ...f, id: uuid(800000 + i), estimate: false, archived: false, updated_at: '' }));
+
   return {
     settings: {
       program_start_date: addDays(today, -20),
@@ -100,6 +103,8 @@ export function demoData(timeZone = 'America/Chicago'): AppData {
     activity: Array.from({ length: 14 }, (_, i) => ({
       date: addDays(today, -i - 1), steps: 6000 + Math.round(rand() * 5000), sleep_hours: Math.round((6.5 + rand() * 1.5) * 10) / 10,
     })),
+    foods,
+    foodLogs: Array.from({ length: 5 }, (_, d) => [0, 2, 3, 4].map((i) => ({ ...logFrom(foods[i], 1, addDays(today, -d - 1)), id: uuid(900000 + d * 10 + i) }))).flat(),
     healthToken: null,
   };
 }

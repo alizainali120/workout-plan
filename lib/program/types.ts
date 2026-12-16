@@ -22,6 +22,10 @@ export type FinisherItem = {
   detail?: string;
   /** Overrides the generated title, e.g. "Cindy". */
   title?: string;
+  /** Not prescribed before this program week. */
+  from_week?: number;
+  /** Walk length before week 3, when it replaces a later HIIT block. */
+  early_minutes?: number | string;
 };
 
 export type AbsItem = { id: string; label: string };

@@ -9,14 +9,14 @@ Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts,
 ## What it does
 
 **Workout screen**
-- **What to do today:** the next workout in a rotation (Upper A → Lower A → Upper B → Lower B → Shoulders/arms), not tied to the weekday. Rest is suggested after three training days in a row. "Then …" shows the next three.
+- **What to do today:** the next workout in a rotation (Upper A → Lower A → Upper B → Lower B → Shoulders/arms), not tied to the weekday. Rest is suggested after three training days in a row, and never more than 5 training days in any 7. "Then …" shows the next three.
 - **Change:** pick any workout instead: the five gym ones, **Home bodyweight** (pull-ups, push-ups, squats, lunges, knee raises, then Cindy), **Core at home**, **Run or cardio**, or **Rest**. The rotation continues from what you did. Workouts can be renamed, and you can do more than one a day ("Also today").
 - **Switches** in Change:
   - **Hotel gym:** dumbbell or bodyweight versions of every exercise, equipment-free abs and HIIT.
   - **Easy day:** one set fewer, no weight increases, no HIIT.
 - **Log something else:** a run, bike, swim, outdoor walk, rower or stairs on the side (minutes, plus incline and speed), without replacing the day's workout.
 - **Reminder cards** that stay until done or snoozed:
-  - waist check every 2 weeks;
+  - waist check every week;
   - progress photos every 4 weeks.
 
 **Logging**
@@ -24,7 +24,7 @@ Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts,
 - **Skip** or **Swap** any exercise: listed alternates, or search every exercise.
 - **Add exercise** (gym days) or **Log an exercise** (rest, run and core days): what you add most, then suggestions, search, or a new exercise of your own.
 - **Cardio items** log minutes, incline and speed (rounds for HIIT and Cindy).
-  - Walk advice comes from your last walk: +1% incline up to 12%, then +0.1 mph up to 3.5.
+  - Walk advice comes from your walks: after two at the same setting that did not feel hard, +1% incline up to 12%, then +0.1 mph up to 3.5. Walks and runs can be marked Easy, About right or Hard.
   - Off-plan sessions (a very steep walk, long HIIT, a very long run) get a reminder then and next time.
 - **Calories:** a finished workout shows an estimated calorie burn, and after lifting the app suggests protein.
 
@@ -33,14 +33,21 @@ Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts,
   - every set at the top of the range with good form → +5 lb (+2.5 lb for raises, reverse fly, curls and dumbbells);
   - two sessions in a row of falling reps → a 5–10% drop;
   - otherwise hold;
-  - bodyweight moves add reps.
+  - bodyweight moves add reps;
+  - assisted machines progress by taking assistance off;
+  - a finished exercise can be marked Easy, About right or Hard, and "Hard" holds the weight once more.
 - **Coaching rules:**
   - an alternate picked 3 times running is offered as the new default;
-  - an accessory skipped 3 times is hidden and brought back every fourth skip;
+  - an accessory skipped 3 times asks Hide it or Keep; hidden ones come back every fourth skip;
   - key lifts are only nudged, never hidden;
-  - the 2-week weight trend and weekly steps produce one line of advice each.
-- **Planned swaps by week**, counting from your first logged workout: Romanian deadlift (week 3), kettlebell swings in HIIT (week 5), hip thrust (week 7).
+  - the 3-week weight trend (target 0.25–0.75 lb a week, read with the waist and logged food) and weekly steps (target 8,000) produce one line of advice each. Food comes before more walking.
+- **Planned swaps by week**, counting from your first logged workout: Romanian deadlift (week 3) and hip thrust (week 7). Each asks Switch or Not yet first.
 - **A daily tip:** protein, sleep, water, walking after meals and so on.
+
+**Food screen**
+- Daily totals against 2,400 kcal, 160 g protein, 280 g carbs and 70 g fat.
+- Your own food list: add a food once (or **fill it from a label** by pasting text copied from a photo with Live Text), mark guesses such as restaurant wings as estimates, and edit later without changing past days.
+- **Your usual:** most-logged foods, weighted to the time of day, log in one tap with Undo. Half servings, earlier days, and a 7-day average.
 
 **Progress screen**
 - Scale weight (90 days) with a 7-day average.
@@ -104,7 +111,7 @@ BASE_URL=http://localhost:3100 npm run test:smoke
    supabase link --project-ref <ref>
    supabase db push
    ```
-   This creates every table with row-level security (`user_id = auth.uid()`). Run it again after pulling new migrations (for example the flexible-workouts and active-energy ones). A trigger rejects any new account once one exists, so sign-ups close after you sign in the first time.
+   This creates every table with row-level security (`user_id = auth.uid()`). Run it again after pulling new migrations (for example the active-energy and plan-review/food ones). A trigger rejects any new account once one exists, so sign-ups close after you sign in the first time.
 3. **Auth → URL configuration:** set *Site URL* to `https://fitness.<your-domain>`. Add `https://fitness.<your-domain>/auth/confirm` and `http://localhost:3000/auth/confirm` to *Redirect URLs*.
 4. **Auth → Email templates → Magic link:** include the one-time code so you can sign in inside the Home Screen app (iOS gives it separate storage from Safari):
    ```html
@@ -172,10 +179,13 @@ The endpoint also still accepts Health Auto Export's REST API JSON (export versi
   - `extra:<exercise>` for added exercises;
   - `skip:<slot>` for skips;
   - `log:<item>` for cardio minutes, incline, speed and rounds;
-  - `mode:easy` for Easy day.
+  - `mode:easy` for Easy day;
+  - `effort:<exercise>` for Easy, About right or Hard.
 - `set_logs`: added exercises use `extra-<exercise>` as the slot id.
 - `body_measurements` (`source` = `scale` | `inbody` | `manual`, unique on source + time).
 - `activity_daily`: steps, sleep, `active_kcal`.
 - `health_tokens`.
+- `foods`: your food list, macros per serving, `estimate` for guesses.
+- `food_logs`: what was eaten each day, with totals copied in so later edits to a food never change past days.
 
 See `supabase/migrations/`.

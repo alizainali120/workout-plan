@@ -1,7 +1,14 @@
 import { suggest, type LoggedSet, type PastSession, type Suggestion } from './progression';
 import type { Slot } from './program/schedule';
 import type { ExerciseDef } from './program/types';
-import type { AppData, SessionRecord, SetRecord } from './data/types';
+import type { AppData, Effort, SessionRecord, SetRecord } from './data/types';
+
+const EFFORTS: readonly string[] = ['easy', 'right', 'hard'];
+/** How an exercise felt in a session, if tapped. */
+export function effortOf(session: SessionRecord | undefined, exerciseId: string): Effort | undefined {
+  const v = session?.checklist[`effort:${exerciseId}`];
+  return typeof v === 'string' && EFFORTS.includes(v) ? (v as Effort) : undefined;
+}
 
 /** Past sessions of one exercise, newest first, excluding the current session. */
 export function historyFor(data: AppData, exerciseId: string, excludeSessionId?: string): PastSession[] {
@@ -16,10 +23,11 @@ export function historyFor(data: AppData, exerciseId: string, excludeSessionId?:
     .map(([id, sets]) => ({
       date: byId.get(id)!.date,
       startedAt: byId.get(id)!.started_at,
+      effort: effortOf(byId.get(id), exerciseId),
       sets: sets.sort((a, b) => a.set_number - b.set_number).map<LoggedSet>((s) => ({ weight_lb: Number(s.weight_lb), reps: s.reps, form_ok: s.form_ok })),
     }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt.localeCompare(a.startedAt))
-    .map(({ date, sets }) => ({ date, sets }));
+    .map(({ date, sets, effort }) => ({ date, sets, effort }));
 }
 
 export type Prefill = {
@@ -32,7 +40,7 @@ export type Prefill = {
 export function prefillFor(data: AppData, slot: Slot, exercise: ExerciseDef, excludeSessionId?: string, easy = false): Prefill {
   const history = historyFor(data, exercise.id, excludeSessionId);
   const increment = exercise.equipment === 'bodyweight' ? 0 : exercise.increment_lb;
-  let suggestion = suggest(history, { ...slot, increment_lb: increment }, exercise.start_weight_lb);
+  let suggestion = suggest(history, { ...slot, increment_lb: increment, assisted: exercise.id.startsWith('assisted-') }, exercise.start_weight_lb);
   if (easy && suggestion.kind === 'increase' && history[0]) {
     const top = topSet(history[0].sets);
     suggestion = { kind: 'hold', weight_lb: top?.weight_lb ?? suggestion.weight_lb, reps: slot.rep_min, reason: 'Easy day: same weight as last time, and stop 2–3 reps before it gets hard.' };

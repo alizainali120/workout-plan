@@ -8,7 +8,7 @@ import type { SessionRecord, SetRecord } from '@/lib/data/types';
 import { perSideFromTotal } from '@/lib/progression';
 import type { Slot } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
-import { fmt, formatSets, prefillFor } from '@/lib/workout';
+import { effortOf, fmt, formatSets, prefillFor } from '@/lib/workout';
 import { ExercisePicker } from './exercise-picker';
 import { useRestTimer } from './rest-timer';
 import { Stepper } from './stepper';
@@ -69,6 +69,7 @@ export function ExerciseCard({ session, slot, sets, open, advice, easy, extra, s
   });
   const doneCount = rows.filter((r) => r.logged).length;
   const complete = doneCount >= slot.sets;
+  const effort = effortOf(session, performedId);
 
   const persist = (next: SetRecord[]) => store.saveSession(session, [...data.sets.filter((s) => s.session_id === session.id && s.program_exercise_id !== slot.id), ...next]);
 
@@ -181,6 +182,23 @@ export function ExerciseCard({ session, slot, sets, open, advice, easy, extra, s
         <ChevronDown className={cn('size-5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
 
+      {complete ? (
+        <div className="-mt-1 flex items-center gap-2 px-4 pb-3 text-sm">
+          <span className="text-muted-foreground">Felt</span>
+          {(['easy', 'right', 'hard'] as const).map((e) => (
+            <button
+              key={e}
+              type="button"
+              aria-pressed={effort === e}
+              onClick={() => store.saveSession({ ...session, checklist: { ...session.checklist, [`effort:${performedId}`]: e } }, data.sets.filter((s) => s.session_id === session.id))}
+              className={cn('h-8 rounded-full border px-3 capitalize', effort === e ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}
+            >
+              {e === 'right' ? 'About right' : e}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {open ? (
         <div className="space-y-3 px-4 pb-4">
           {advice?.kind === 'make-default' && altName ? (
@@ -190,6 +208,14 @@ export function ExerciseCard({ session, slot, sets, open, advice, easy, extra, s
             </div>
           ) : advice?.kind === 'nudge' ? (
             <p className="rounded-2xl bg-amber-300/10 p-3 text-sm text-amber-200">Skipped the last {advice.times} times. This is a key lift, so swap it if the equipment is busy.</p>
+          ) : advice?.kind === 'ask' ? (
+            <div className="space-y-2 rounded-2xl bg-amber-300/10 p-3 text-sm">
+              <p className="text-amber-200">Skipped the last {advice.times} times. Hide it for now, keep it, or use Swap below to replace it.</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => store.updateSettings({ delayed_swaps: [...data.settings.delayed_swaps, `hide:${slot.id}`] })} className="h-9 rounded-xl bg-amber-300/20 px-3 font-medium text-amber-100">Hide it</button>
+                <button type="button" onClick={() => store.updateSettings({ delayed_swaps: [...data.settings.delayed_swaps, `keep:${slot.id}:${advice.times}`] })} className="h-9 rounded-xl px-3 font-medium text-muted-foreground">Keep</button>
+              </div>
+            </div>
           ) : advice?.kind === 'comeback' ? (
             <p className="rounded-2xl bg-amber-300/10 p-3 text-sm text-amber-200">Back after {advice.times} skips. Give it a go today.</p>
           ) : null}

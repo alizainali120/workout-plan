@@ -63,7 +63,7 @@ export async function clearLocal(accountId: string): Promise<void> {
 
 /** Applies pending writes over a fresh server snapshot so unsynced edits are never lost. */
 export function overlay(server: AppData, queue: Op[]): AppData {
-  let { sessions, sets, measurements, settings, program } = server;
+  let { sessions, sets, measurements, settings, program, foods, foodLogs } = server;
   for (const op of queue) {
     switch (op.kind) {
       case 'session':
@@ -94,10 +94,19 @@ export function overlay(server: AppData, queue: Op[]): AppData {
       case 'exercise':
         program = { ...program, exercises: { ...program.exercises, [op.row.id]: op.row } };
         break;
+      case 'food':
+        foods = [...foods.filter((f) => f.id !== op.row.id), op.row];
+        break;
+      case 'food-log':
+        foodLogs = [...foodLogs.filter((l) => l.id !== op.row.id), op.row];
+        break;
+      case 'delete-food-log':
+        foodLogs = foodLogs.filter((l) => l.id !== op.id);
+        break;
       case 'slot-exercise':
         program = { ...program, programExercises: program.programExercises.map((pe) => (pe.id === op.id ? { ...pe, exercise_id: op.exercise_id } : pe)) };
         break;
     }
   }
-  return { ...server, sessions, sets, measurements, settings, program };
+  return { ...server, sessions, sets, measurements, settings, program, foods, foodLogs };
 }

@@ -4,7 +4,8 @@
  */
 
 export type LoggedSet = { weight_lb: number; reps: number; form_ok: boolean };
-export type PastSession = { date: string; sets: LoggedSet[] };
+export type Effort = 'easy' | 'right' | 'hard';
+export type PastSession = { date: string; sets: LoggedSet[]; effort?: Effort };
 
 export type Suggestion = {
   kind: 'increase' | 'decrease' | 'hold' | 'start' | 'none';
@@ -13,7 +14,8 @@ export type Suggestion = {
   reason: string;
 };
 
-type Prescription = { sets: number; rep_min: number; rep_max: number; increment_lb: number };
+/** `assisted`: the logged weight is the machine's help, so progress means less of it. */
+type Prescription = { sets: number; rep_min: number; rep_max: number; increment_lb: number; assisted?: boolean };
 
 export function roundTo(value: number, step: number): number {
   return Math.round(value / step) * step;
@@ -60,7 +62,19 @@ export function suggest(history: PastSession[], p: Prescription, startWeight: nu
       : { kind: 'hold', weight_lb: weight, reps: p.rep_min, reason: `Beat last time: aim for more reps, up to ${p.rep_max}.` };
   }
 
+  if (allTop && formGood && last.effort === 'hard') {
+    return { kind: 'hold', weight_lb: weight, reps: p.rep_max, reason: `You hit ${p.rep_max} on every set but it felt hard: same weight once more, then go up.` };
+  }
+
   if (allTop && formGood) {
+    if (p.assisted) {
+      return {
+        kind: 'increase',
+        weight_lb: Math.max(0, weight - p.increment_lb),
+        reps: p.rep_min,
+        reason: `Every set hit ${p.rep_max}: take ${p.increment_lb} lb of assistance off and start back at ${p.rep_min} reps.`,
+      };
+    }
     return {
       kind: 'increase',
       weight_lb: weight + p.increment_lb,
@@ -74,6 +88,9 @@ export function suggest(history: PastSession[], p: Prescription, startWeight: nu
     const sameLoad = workingWeight(prev) === weight && workingWeight(prev2) === weight;
     if (sameLoad && totalReps(prev) < totalReps(prev2) && totalReps(last) < totalReps(prev)) {
       const step = p.increment_lb;
+      if (p.assisted) {
+        return { kind: 'decrease', weight_lb: weight + step, reps: p.rep_min, reason: `Reps dropped two sessions in a row: add ${step} lb of assistance and rebuild.` };
+      }
       let target = Math.floor((weight * 0.95) / step) * step;
       if (target < weight * 0.9) target = Math.ceil((weight * 0.9) / step) * step;
       if (target >= weight) target = weight - step;

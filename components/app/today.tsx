@@ -8,9 +8,10 @@ import type { CardioLog, SessionRecord } from '@/lib/data/types';
 import { todayIn } from '@/lib/dates';
 import { CARDIO_EXTRAS, TRAVEL_ABS } from '@/lib/program/data';
 import { FIELDS, getLog, logKey, offPlan, summary, walkAdvice, walkHistory, type CardioKind } from '@/lib/cardio';
-import { finishersFor, newThisWeek, programWeek, slotsFor, type Slot } from '@/lib/program/schedule';
+import { finishersFor, pendingChanges, programWeek, slotsFor, type Slot } from '@/lib/program/schedule';
 import { CARDIO_ID, CORE_ID, GYM_ROTATION, HOME_ID, PICKER_ORDER, daysSince, recommend, upcoming } from '@/lib/rotation';
 import { cn } from '@/lib/utils';
+import { weekAverage } from '@/lib/food';
 import { fmt, prefillFor, sessionCounts, trainingStart } from '@/lib/workout';
 import { insights, slotAdvice, slotOutcomes, type SlotAdvice } from '@/lib/coach';
 import { PhotoCheckCard, WaistCheckCard } from './body-forms';
@@ -66,16 +67,16 @@ export function Today() {
   const checklist = session?.checklist ?? {};
   const walkTip = walkAdvice(walkHistory(data, session?.id));
   // Walk advice comes from your history rather than fixed text.
-  const finishers: Item[] = finishersFor(day, week, sessionLow, settings.delayed_swaps).filter((f) => !(easy && f.kind === 'hiit' && day.kind === 'lift')).map((f) =>
+  const finishers: Item[] = finishersFor(day, week, sessionLow).filter((f) => !(easy && f.kind === 'hiit' && day.kind === 'lift')).map((f) =>
     f.kind === 'walk' && !f.easy && !sessionLow ? { ...f, detail: walkTip.text, warn: walkTip.warn, target: walkTip.target } : f,
   );
   const abs = day.abs_json.map((a) => ({ id: a.id, title: (sessionLow && TRAVEL_ABS[workoutId]?.[a.id]) || a.label }));
   const addedCardio: Item[] = CARDIO_EXTRAS.filter((c) => c.id in checklist).map((c) => ({ ...c, kind: CARDIO_KIND[c.id] ?? 'other' }));
   const checkItems: Item[] = [...abs, ...finishers, ...addedCardio];
-  const changes = isGym(workoutId) ? newThisWeek(week, settings.delayed_swaps) : [];
+  const changes = isGym(workoutId) && !sessionLow ? pendingChanges(week, settings.delayed_swaps) : [];
   // Advice from past sessions; none in travel mode, where the exercises differ.
   const advice = new Map<string, SlotAdvice | null>(
-    slots.map((sl) => [sl.id, sessionLow ? null : slotAdvice(slotOutcomes(data, sl, session?.id), program.exercises[sl.exercise_id].is_tracked)]),
+    slots.map((sl) => [sl.id, sessionLow ? null : slotAdvice(slotOutcomes(data, sl, session?.id), program.exercises[sl.exercise_id].is_tracked, settings.delayed_swaps, sl.id)]),
   );
   const isHidden = (sl: Slot) =>
     advice.get(sl.id)?.kind === 'hidden' && !shown.has(sl.id) && !sessionSets.some((s) => s.program_exercise_id === sl.id);
@@ -97,7 +98,7 @@ export function Today() {
   const cards = [...visible, ...extraSlots];
   const skippedIds = new Set(Object.keys(checklist).filter((k) => k.startsWith('skip:') && checklist[k]).map((k) => k.slice(5)));
 
-  const tips = insights(data, today);
+  const tips = insights(data, today, weekAverage(data.foodLogs, today)?.kcal ?? null);
   const firstOpen = cards.find((sl) => !skippedIds.has(sl.id) && sessionSets.filter((s) => s.program_exercise_id === sl.id).length < sl.sets)?.id ?? null;
   const activeSlot = openSlot === null ? firstOpen : openSlot;
 
@@ -253,9 +254,14 @@ export function Today() {
       ))}
 
       {changes.map((c) => (
-        <p key={c.key} className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
-          <span className="font-semibold text-primary">New this week:</span> {c.title}
-        </p>
+        <div key={c.key} className="space-y-2 rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+          <p><span className="font-semibold text-primary">Ready to switch?</span> {c.title}</p>
+          <p className="text-muted-foreground">{c.cue}</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => store.updateSettings({ delayed_swaps: [...settings.delayed_swaps, `ok:${c.key}`] })} className="h-9 rounded-xl bg-primary px-3 font-medium text-primary-foreground">Switch</button>
+            <button type="button" onClick={() => store.updateSettings({ delayed_swaps: [...settings.delayed_swaps, `later:${c.key}:${week}`] })} className="h-9 rounded-xl px-3 font-medium text-muted-foreground">Not yet</button>
+          </div>
+        </div>
       ))}
 
       {day.kind === 'rest' ? (
@@ -594,6 +600,17 @@ function CardioForm({ kind, initial, onSave }: { kind: CardioKind; initial: Card
           </label>
         ))}
       </div>
+      {kind === 'walk' || kind === 'run' ? (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Felt</span>
+          {(['easy', 'right', 'hard'] as const).map((e) => (
+            <button key={e} type="button" aria-pressed={log.feel === e} onClick={() => setLog({ ...log, feel: log.feel === e ? null : e })}
+              className={cn('h-8 rounded-full border px-3 capitalize', log.feel === e ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground')}>
+              {e === 'right' ? 'About right' : e}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <button type="submit" className="h-11 w-full rounded-xl bg-primary font-semibold text-primary-foreground">Save</button>
     </form>
   );

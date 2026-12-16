@@ -61,3 +61,16 @@ describe('double progression', () => {
     expect(perSideFromTotal(r.weight_lb!)).toBe(47.5);
   });
 });
+
+describe('effort and assisted moves', () => {
+  it('holds when every set hit the top but it felt hard', () => {
+    const r = suggest([{ ...s('2026-12-10', 135, [10, 10, 10, 10]), effort: 'hard' }], bench, null);
+    expect(r).toMatchObject({ kind: 'hold', weight_lb: 135 });
+  });
+  it('goes up when it felt about right', () => {
+    expect(suggest([{ ...s('2026-12-10', 135, [10, 10, 10, 10]), effort: 'right' }], bench, null).weight_lb).toBe(140);
+  });
+  it('assisted: progress takes assistance off', () => {
+    expect(suggest([s('2026-12-10', 60, [10, 10, 10, 10])], { ...bench, assisted: true }, null)).toMatchObject({ kind: 'increase', weight_lb: 55 });
+  });
+});

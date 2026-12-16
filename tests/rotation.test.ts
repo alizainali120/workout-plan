@@ -28,6 +28,12 @@ describe('rotation', () => {
     expect(recommend(data(s), '2026-12-16')).toBe(7);
     expect(recommend(data(s.slice(1)), '2026-12-16')).toBe(4);
   });
+  it('caps training at 5 days in any 7', () => {
+    const s = ['2026-12-10', '2026-12-11', '2026-12-13', '2026-12-14', '2026-12-15'].map((d, i) => session(d, [1, 2, 4, 5, 6][i]));
+    // Only two in a row, but five in the last six days.
+    expect(recommend(data(s.filter((x) => x.date !== '2026-12-13')), '2026-12-16')).toBe(1);
+    expect(recommend(data([...s.slice(0, 2), session('2026-12-12', 8), ...s.slice(3)]), '2026-12-16')).toBe(7);
+  });
   it('lists the exercises you add most often first', () => {
     const d = {
       sessions: [],
@@ -52,7 +58,15 @@ describe('cardio', () => {
   });
   it('builds on your last walk: incline first, then speed', () => {
     expect(walkAdvice([]).target).toEqual({ incline: 7, mph: 3 });
-    expect(walkAdvice([{ kind: 'walk', incline: 8, mph: 3 }]).target).toEqual({ incline: 9, mph: 3 });
-    expect(walkAdvice([{ kind: 'walk', incline: 12, mph: 3.2 }]).target).toEqual({ incline: 12, mph: 3.3 });
+    const w = (incline: number, mph: number, feel?: 'easy' | 'right' | 'hard') => ({ kind: 'walk' as const, incline, mph, feel });
+    // One walk at a setting: repeat it. Two that were not hard: go up.
+    expect(walkAdvice([w(8, 3)]).target).toEqual({ incline: 8, mph: 3 });
+    expect(walkAdvice([w(8, 3), w(8, 3)]).target).toEqual({ incline: 9, mph: 3 });
+    expect(walkAdvice([w(12, 3.2), w(12, 3.2, 'easy')]).target).toEqual({ incline: 12, mph: 3.3 });
+  });
+  it('holds after a walk that felt hard', () => {
+    const w = (feel?: 'hard') => ({ kind: 'walk' as const, incline: 9, mph: 3, feel });
+    expect(walkAdvice([w('hard'), w()]).target).toEqual({ incline: 9, mph: 3 });
+    expect(walkAdvice([w(), w('hard')]).target).toEqual({ incline: 9, mph: 3 });
   });
 });

@@ -1,8 +1,8 @@
-# Training plan and app rules: notes for review
+# Training plan and app rules
 
 **Goal:** lose belly fat and get lean with visible abs, while keeping (ideally building) muscle.
 
-This document lists everything the tracker app prescribes and every rule it uses to change the plan, so a coach can check it against that goal. Questions for the reviewer are marked **Review:**.
+This document lists everything the tracker app prescribes and every rule it uses to change the plan. It was reviewed in December 2026; the decisions from that review are recorded under **Decided:** in each section.
 
 Contents:
 1. What the app recommends each time
@@ -14,6 +14,7 @@ Contents:
 6. Cardio rules
 7. What is tracked
 8. Reminders and tips
+9. Food
 
 ---
 
@@ -26,7 +27,7 @@ Every time the Workout screen opens, the app decides in this order.
 2. Otherwise suggest the **next gym workout in the rotation**:
    > Upper A → Lower A → Upper B → Lower B → Shoulders, arms and abs → repeat
    The next one is whatever follows the last gym workout logged. It does not depend on the weekday.
-3. **Rest** is suggested instead after **three training days in a row** (gym or home bodyweight).
+3. **Rest** is suggested instead after **three training days in a row** (gym or home bodyweight), or when **5 of the last 6 days** were training days, so there are never more than 5 in any 7.
 
 **What can be changed**
 - **Change** opens the full list: the five gym workouts, Home bodyweight, Core at home, Run or cardio, and Rest.
@@ -44,7 +45,7 @@ Every time the Workout screen opens, the app decides in this order.
 - **Skip:** nothing is logged.
 - **Swap:** to a listed alternate or to any exercise in the app.
 - **Add exercise:** add any exercise to the session.
-  - The list starts with the exercises added most often, then suggestions (triceps dips, pull-ups, face pulls, hammer curls, hanging knee raises, cable crunch, kettlebell swing, farmer's carry).
+  - The list starts with the exercises added most often, then suggestions (triceps dips, pull-ups, face pulls, hammer curls, hanging knee raises, cable crunch, farmer's carry).
   - Any exercise can be searched for, or a new one created.
 
 **For cardio**
@@ -53,9 +54,9 @@ Every time the Workout screen opens, the app decides in this order.
 
 **Target per ~7 days:** 5 gym sessions, daily steps around 8,000+, two short HIIT finishers, and walks after most sessions.
 
-**Review:**
-- Is a strict rotation right?
-- Lower B → Upper A → Lower A can fall on three days in a row (two leg days with one upper day between them). Should legs ever be forced apart further?
+**Decided:**
+- Keep the rotation. It follows what was actually done, so a missed day never breaks the week.
+- Two leg days with one upper day between them is fine; the 5-in-7 cap and the rest-after-three rule give the legs enough recovery.
 
 ---
 
@@ -67,15 +68,16 @@ Sets × reps · rest between sets.
 - **Hotel version:** used when Hotel gym is on, with the same sets and reps.
 - **Easy day:** one set fewer on every exercise (minimum 2), weights held at last time's, stopping 2–3 reps short of failure.
 
-### Upper A: chest and shoulders
+### Upper A: chest, shoulders and back
 | Exercise | Sets × reps | Rest | Gym alternates | Hotel version |
 |---|---|---|---|---|
 | Barbell bench press (key lift) | 4 × 8–10 | 120 s | Dumbbell bench press; chest press machine | Dumbbell bench press |
 | Incline press (machine or barbell) | 3 × 8–10 | 120 s | Incline dumbbell press; standing chest press machine | Feet-elevated push-ups |
 | Seated shoulder press (machine) | 3 × 8–10 | 120 s | Seated dumbbell press; feet-elevated push-ups | Seated dumbbell press |
 | Lateral raise | 3 × 12–15 | 75 s | Cable lateral raise; machine lateral raise | Lateral raise (dumbbells) |
-| Triceps pushdown | 3 × 10–12 | 75 s | Assisted dips; overhead triceps extension | Dumbbell overhead triceps extension |
+| Seated cable row | 3 × 10–12 | 120 s | Chest-supported row machine; one-arm dumbbell row | One-arm dumbbell row |
 
+- The row replaced triceps pushdown so the back is trained twice a week (triceps still get the presses and the Shoulders/arms day).
 - **Abs:** cable crunch 3 × 12–15; plank Tabata (8 rounds of 20 s on, 10 s off).
   - Hotel: crunch 3 × 15–20 replaces the cable crunch.
 - **Cardio:** incline walk 15 min (section 6).
@@ -89,15 +91,14 @@ Sets × reps · rest between sets.
 | Seated leg curl | 3 × 10–12 | 75 s | Lying leg curl; glute bridge | Single-leg glute bridge |
 | Seated calf raise | 4 × 12–15 | 75 s | Standing calf raise; calf raise on the leg press | Single-leg calf raise on a step |
 
-- **Abs:** leg raise machine 3 × 12; side crunch 3 × 12 each side.
-  - Hotel: lying leg raise 3 × 12 replaces the machine.
+- **Abs:** lying leg raise 3 × 12; side crunch 3 × 12 each side. Same at a hotel.
 - **Cardio:** walk 15 min at 4–8% incline, easy pace, because the legs already worked.
 
 ### Upper B: back and biceps
 | Exercise | Sets × reps | Rest | Gym alternates | Hotel version |
 |---|---|---|---|---|
 | Lat pulldown (key lift) | 4 × 8–12 | 120 s | Assisted pull-up; dumbbell pullover | Dumbbell pullover |
-| Seated cable row | 3 × 10 | 120 s | Chest-supported row machine; one-arm dumbbell row | One-arm dumbbell row |
+| One-arm dumbbell row | 3 × 10 | 120 s | Seated cable row; chest-supported row machine | One-arm dumbbell row |
 | Reverse fly | 3 × 12–15 | 75 s | Face pull; reverse pec deck | Reverse fly (dumbbells) |
 | EZ-bar curl | 3 × 8–10 | 75 s | Dumbbell curl; preacher curl machine | Dumbbell curl |
 | Hammer curl | 2 × 12 | 75 s | Cable rope hammer curl; dumbbell curl | Hammer curl (dumbbells) |
@@ -123,6 +124,7 @@ Sets × reps · rest between sets.
   - Week 3: Romanian deadlift replaces good morning.
   - Week 7: hip thrust replaces glute bridge.
   - Week 1 is the week of the first logged workout.
+  - Neither change happens by itself. From that week the app shows the change with a form cue and two buttons: **Switch** or **Not yet** (asks again the next week).
 
 ### Shoulders, arms and abs
 | Exercise | Sets × reps | Rest | Gym alternates | Hotel version |
@@ -135,8 +137,8 @@ Sets × reps · rest between sets.
 - **Abs:** cable crunch 3 × 15; leg raise 3 × 12.
   - Hotel: crunch 3 × 20 and lying leg raise 3 × 12.
 - **Cardio:**
-  - Treadmill HIIT 10 min: 10 rounds of 30 s fast run / 30 s walk, at about 8/10 effort. From week 5, kettlebell swings may replace some rounds.
-  - Then incline walk 10 min.
+  - Weeks 1–2: incline walk 20 min, no HIIT, to ease in.
+  - Week 3 on: treadmill HIIT 10 min (10 rounds of 30 s fast run / 30 s walk, about 8/10 effort; a bike works too), then incline walk 10 min.
   - Hotel HIIT: as above.
 
 ### A 5-day hotel stay
@@ -147,9 +149,7 @@ With Hotel gym on and each workout logged, five days give:
 
 Home bodyweight, Core at home, and runs, swims or rides can be mixed in.
 
-**Review:**
-- Is the hotel version of each workout a fair substitute?
-- Should longer trips alternate two hotel versions per workout for more variety?
+**Decided:** the hotel versions are fair substitutes. Variety on a longer trip comes from the rotation itself (a different workout each day) and from Swap, so there is no second hotel version.
 
 ---
 
@@ -167,18 +167,17 @@ Home bodyweight, Core at home, and runs, swims or rides can be mixed in.
 | Incline press (machine or barbell) | first session | +5 lb | |
 | Seated shoulder press (machine) | 90 lb | +5 lb | Start 90–100 and build toward 120. |
 | Lateral raise | 10 lb each | +2.5 lb | 10–12.5 lb each. |
-| Triceps pushdown | first session | +5 lb | |
 | Barbell squat | 95 lb | +5 lb | Start 95–105 and build toward 135 (previous: 135 for 6–8 reps). Finish every set with about 2 reps left. |
 | Leg press | 170 lb | +5 lb | About 170. Reported max about 200; an older log said 210–230 (to confirm). |
 | Seated leg curl | 90 lb | +5 lb | |
 | Seated calf raise | 45 lb | +5 lb | |
 | Lat pulldown | 105 lb | +5 lb | 105–110. Chest up, pull elbows to your back pockets. |
-| Seated cable row | 100 lb | +5 lb | 100–110. |
+| Seated cable row (Upper A) | 100 lb | +5 lb | 100–110. Chest up, pull to the belly, squeeze the shoulder blades. |
 | Reverse fly | 7.5 lb each | +2.5 lb | 7.5–10 lb each. |
 | EZ-bar curl | 40 lb | +2.5 lb | |
 | Hammer curl | 15 lb each | +2.5 lb | |
-| Good morning (weeks 1–2) | 75 lb | +5 lb | If a trainer has not checked the hinge, use the alternate until they do. |
-| Romanian deadlift (week 3 on) | first session | +5 lb | Soft knees, push the hips back, bar slides down the thighs; stop before the back rounds. Same hinge caveat. |
+| Good morning (weeks 1–2) | 75 lb | +5 lb | Light and controlled; flat back, soft knees. If the lower back rounds or aches, use the dumbbell RDL. |
+| Romanian deadlift (week 3 on) | first session | +5 lb | Soft knees, push the hips back, bar slides down the thighs; stop before the back rounds. Start light; the switch is confirmed in the app. |
 | Leg press, feet high | first session | +5 lb | |
 | Glute bridge (weeks 1–6) | first session | +5 lb | |
 | Hip thrust (week 7 on) | first session | +5 lb | Upper back on the bench, chin tucked, drive through the heels, pause at the top with ribs down. |
@@ -192,19 +191,20 @@ All start at the first session unless noted.
 
 | Exercise | Start | Increase | Notes |
 |---|---|---|---|
-| One-arm dumbbell row | 25 lb | +2.5 lb | |
+| One-arm dumbbell row (Upper B) | 25 lb | +2.5 lb | Knee and hand on a bench, pull the elbow to the hip. |
 | Bulgarian split squat | BW | +2.5 lb | Bodyweight first; hold dumbbells once 12 reps is easy. |
 | Single-leg glute bridge, single-leg calf raise | BW | reps | |
 | Push-ups, feet-elevated push-ups | BW | reps | |
 | Dumbbell bench, incline dumbbell, seated dumbbell press, dumbbell curl, dumbbell RDL, dumbbell overhead triceps, dumbbell pullover, goblet squat, walking lunges, step-up | first session | +2.5 lb | |
-| Machines and cables (chest press, lateral raise machine/cable, assisted dips, Smith squat, hack squat, lying leg curl, standing calf raise, assisted pull-up, chest-supported row, face pull, reverse pec deck, preacher machine, rope hammer curl, pull-through, pec deck) | first session | +5 lb, or +2.5 lb for raises, face pull, reverse pec deck and curls | |
+| Assisted pull-up, assisted dips | first session | −5 lb of assistance | The number logged is the help from the machine, so progress means a lower number. |
+| Machines and cables (chest press, lateral raise machine/cable, Smith squat, hack squat, lying leg curl, standing calf raise, chest-supported row, face pull, reverse pec deck, preacher machine, rope hammer curl, pull-through, pec deck) | first session | +5 lb, or +2.5 lb for raises, face pull, reverse pec deck and curls | |
 
 ### Home and extras
 | Exercise | Start | Increase | Notes |
 |---|---|---|---|
 | Pull-ups | BW | reps | Full hang at the bottom, chin over the bar. Use a band or slow negatives if 5 is not possible yet. |
 | Air squats, reverse lunges, hanging knee raises, triceps dips | BW | reps | |
-| Cable crunch, kettlebell swing | first session | +5 lb | |
+| Cable crunch | first session | +5 lb | |
 | Farmer's carry | first session | +2.5 lb | Reps = steps. |
 
 ---
@@ -220,7 +220,7 @@ All start at the first session unless noted.
 | Reverse lunges (each leg) | 3 × 10–12 | 75 s |
 | Hanging knee raises | 3 × 10–15 | 75 s |
 
-- **Finisher: Cindy.** 20 minutes, as many rounds as possible of 5 pull-ups, 10 push-ups and 15 air squats. Rounds are logged.
+- **Finisher (optional): Cindy.** 20 minutes, as many rounds as possible of 5 pull-ups, 10 push-ups and 15 air squats. Rounds are logged.
 - **Abs:** plank 3 × 45 s; hollow hold 3 × 20–30 s.
 - Counts as a training day for the "rest after three days" rule. Does not move the gym rotation.
 
@@ -241,7 +241,7 @@ Optional easy walk, 20–30 min.
 - On any day, including rest days, any exercise can be logged in sets (push-ups at home, dips at the gym, a new machine).
 - Runs, rides, swims, rowing, stairs and outdoor walks can be logged with minutes.
 
-**Review:** Volume is about 16–18 hard sets per gym session plus abs and cardio. Is that right for a calorie deficit? Is direct ab work (two exercises most days) enough, or too much?
+**Decided:** volume is 13–16 hard sets per gym session plus abs and cardio. That is enough to keep muscle in a calorie deficit without wrecking recovery. Direct ab work stays at two exercises on most days; visible abs come mostly from losing fat.
 
 ---
 
@@ -254,12 +254,16 @@ The app suggests a weight and reps for each exercise. Nothing changes without th
 | Every set hit the top of the rep range with good form | Add weight: +5 lb (+2.5 lb for lateral raises, reverse fly, curls and dumbbell moves). Reps restart at the bottom of the range. |
 | Otherwise | Hold the weight and beat last time's reps. |
 | Reps fell two sessions in a row at the same weight | Drop 5–10% and rebuild. |
+| Every set hit the top, but it was tapped as **Hard** | Hold the weight once more, then go up. |
+| Assisted machine (assisted pull-up or dips) | Same rules, but going up means taking 5 lb of assistance off. |
 | Bodyweight move (push-ups, pull-ups, squats, dips…) | Progress by reps. When every set hits the top, add a rep or two or slow the lowering. |
 | First time doing an exercise | A starting weight, replaced by whatever is actually lifted. |
 | Easy day | No increases. Same weight as last time, stop 2–3 reps short of failure. |
 | Hotel version or swap | Tracked separately, with its own history and suggestions. |
 
-**Review:** Are the rep ranges and jumps sensible during a cut, when strength may stall?
+After an exercise is finished, three buttons ask how it **felt: Easy, About right or Hard**. Only "Hard" changes the advice.
+
+**Decided:** the rep ranges and jumps stay. During a cut, holding strength is a win; the hold and drop rules handle stalls.
 
 ---
 
@@ -268,18 +272,22 @@ The app suggests a weight and reps for each exercise. Nothing changes without th
 The app watches what is actually logged and adjusts:
 
 1. **Always swapping:** if the same alternate is used 3 sessions in a row, the app offers to make it the default.
-2. **Always skipping an accessory:**
-   - After 3 skips in a row it is hidden (listed under the workout with "Add back").
-   - It comes back on the 6th, 10th, 14th… skip so it is not forgotten.
+2. **Always skipping an accessory:** after 3 skips in a row the app asks: **Hide it**, **Keep**, or use Swap.
+   - Hide: it is listed under the workout with "Add back", and comes back on the 6th, 10th, 14th… skip so it is not forgotten.
+   - Keep: the app asks again only after 3 more skips.
 3. **Key lifts are never hidden** (bench, squat, lat pulldown, good morning/RDL). After 3 skips the app shows a nudge instead.
-4. **Weight trend** (7-day average of daily weigh-ins, over about 2 weeks):
-   - losing under 0.5 lb/week, or gaining: "add 10 minutes to each walk this week";
-   - losing over 2 lb/week: "eat a little more on lift days to keep your muscle";
-   - otherwise: "on track".
-5. **Steps:** if the week averaged under 7,000 a day, the app suggests a 15-minute walk after meals to reach 8,000.
+4. **Weight trend** (7-day average of daily weigh-ins, over 3 weeks, read together with the waist). The target is **0.25–0.75 lb a week**:
+   - 0.25–0.75 lb/week down: "on track";
+   - weight steady but waist down: progress (fat lost, muscle gained), keep going;
+   - 0.75–1 lb/week down: add about 150 kcal a day;
+   - over 1 lb/week down: add 150–200 kcal a day, mostly protein and carbs around workouts;
+   - weight and waist both up: check food first (2,400 kcal, 160 g protein);
+   - otherwise (flat or slow): check food first and trim 100–150 kcal a day, keep protein at 160 g. Add walking only once food is on target.
+   - When food has been logged on at least 3 of the last 7 days, the advice includes the logged daily average.
+5. **Steps:** if the week averaged under 8,000 a day, the app suggests a 10–15 minute walk after meals.
 6. **Hotel and travel sessions** are ignored by rules 1–3, so a trip does not change the normal plan.
 
-**Review:** Are 0.5–2 lb/week the right bounds? Should the app also adjust calories or macros, or should that stay with the coach?
+**Decided:** a slower loss keeps more muscle, so the bounds are 0.25–0.75 lb a week, and food is the first lever, not extra cardio.
 
 ---
 
@@ -287,7 +295,9 @@ The app watches what is actually logged and adjusts:
 
 **Incline walk advice comes from the last logged walk**, not a fixed table:
 - **No history:** start at 6–8% incline at about 3.0 mph, a pace where you can still talk, without holding the rails.
-- **Each time after that:** +1% incline up to 12%, then +0.1 mph up to 3.5 mph.
+- **Going up:** only after **two walks at the same setting**, neither marked Hard. Then +1% incline up to 12%, then +0.1 mph up to 3.5 mph.
+- **A walk marked Hard:** repeat it, or drop 1% if the legs are tired.
+- Each walk or run can be marked **Easy, About right or Hard** when it is logged.
 
 **Easy walks:** after leg days, the incline stays at 4–8% and the pace easy.
 
@@ -298,7 +308,7 @@ The app watches what is actually logged and adjusts:
 - HIIT longer than 15 minutes.
 - A run longer than 45 minutes.
 
-**Review:** Very steep walks (12-3-30 style) are discouraged because they tire the legs for lifting and are hard cardio rather than easy fat-burning work. Agree?
+**Decided:** very steep walks (12-3-30 style) stay discouraged: they tire the legs for lifting and are hard cardio rather than easy work.
 
 ---
 
@@ -307,15 +317,16 @@ The app watches what is actually logged and adjusts:
 | Data | Source | Why |
 |---|---|---|
 | Body weight (daily) | Smart scale → Apple Health → app | 7-day average trend |
-| Waist (every 2 weeks) | Tape measure, entered in the app | Simple proxy for belly fat |
+| Waist (weekly) | Tape measure, entered in the app | Simple proxy for belly fat; read with weight |
 | Lifts (sets, reps, weight) | Logged in the app | Keep muscle while cutting |
 | Cardio (minutes, incline, speed) | Logged in the app | Walk progression and off-plan checks |
 | Steps (daily) | Apple Health | Everyday movement |
 | Active calories (daily) | Apple Health Active Energy (includes Apple Watch workouts) | Motivation |
 | Workout calories | Estimated by the app: METs, and the ACSM walking/running formulas when incline and speed are logged | Motivation only |
+| Food (calories, protein, carbs, fat) | Logged in the app from a personal food list (section 9) | The first lever for fat loss |
 | Progress photos (every 4 weeks) | Reminder only; photos stay on the phone | Visual check |
 
-Deliberately not tracked: food calories and macros, sleep, heart rate, body-fat scans.
+Deliberately not tracked: sleep, heart rate, body-fat scans.
 
 ---
 
@@ -329,7 +340,7 @@ Deliberately not tracked: food calories and macros, sleep, heart rate, body-fat 
 A second sync at 9 PM saves the full day's totals without a notification.
 
 **In the app:**
-- **Waist check:** every 2 weeks. Measure at the navel, relaxed, after breathing out.
+- **Waist check:** weekly. Measure at the navel, relaxed, after breathing out.
 - **Progress photos:** every 4 weeks. Front, side and back, in the morning before eating.
 - **After a lifting session:** "have 30–40 g of protein in the next couple of hours."
 - **One general tip a day**, rotating:
@@ -347,4 +358,17 @@ A second sync at 9 PM saves the full day's totals without a notification.
   - high-protein, high-fibre meals for hunger;
   - rest days matter.
 
-**Review:** Anything to add or remove from the tips, for example a specific protein or calorie target from the coach?
+---
+
+## 9. Food
+
+**Daily targets:** 2,400 kcal, **160 g protein**, about 280 g carbs and 70 g fat. Protein matters most.
+
+**How logging works (Food tab):**
+- **Your own food list.** Each food is saved once, with one serving and its calories, protein, carbs and fat. Edits only change future logs, never past days.
+- **Fill from a label:** take a photo of the nutrition label, copy its text with Live Text (press and hold the text in Photos, Select All, Copy) and paste it. The app reads calories, protein, carbs, fat and serving size; check the numbers and save.
+- **Estimates:** for restaurant food (for example wings), look the numbers up once, save them marked as an estimate, and reuse them.
+- **Your usual:** the foods logged most often, and those usually eaten around the current time, are one tap to log, with Undo.
+- **Starting points** (protein bar, wings, chicken, eggs, Greek yogurt, whey, rice, banana) can be copied into the list after checking the numbers.
+- Servings can be halves (0.5, 1.5…). Earlier days can be filled in with the day arrows.
+- The app shows the 7-day average and feeds it into the weight advice (section 5).

@@ -8,7 +8,7 @@ import type { ExerciseDef, Settings } from '../program/types';
 import { demoData } from './demo';
 import { clearLocal, enqueue, loadLocal, measurementKey, overlay, saveLocal, sessionKey } from './outbox';
 import { OfflineError, applyOp, loadAll, seedIfNeeded } from './remote';
-import type { AppData, Op, SessionRecord, SetRecord } from './types';
+import type { AppData, Food, FoodLog, Op, SessionRecord, SetRecord } from './types';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -30,6 +30,9 @@ type Store = {
   setSlotExercise(slotId: string, exerciseId: string): void;
   renameDay(id: number, name: string): void;
   addExercise(row: ExerciseDef): void;
+  saveFood(row: Food): void;
+  logFood(row: FoodLog): void;
+  deleteFoodLog(id: string): void;
   syncNow(): Promise<void>;
   discardFailed(): void;
   signOut(): Promise<void>;
@@ -188,6 +191,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSlotExercise: (id, exercise_id) => mutate({ kind: 'slot-exercise', key: `slot:${id}`, id, exercise_id }),
     renameDay: (id, name) => mutate({ kind: 'day-name', key: `day:${id}`, id, name }),
     addExercise: (row) => mutate({ kind: 'exercise', key: `exercise:${row.id}`, row }),
+    saveFood: (row) => mutate({ kind: 'food', key: `food:${row.id}`, row }),
+    logFood: (row) => mutate({ kind: 'food-log', key: `food-log:${row.id}`, row }),
+    deleteFoodLog: (id) => mutate({ kind: 'delete-food-log', key: `food-log:${id}`, id }),
     syncNow: async () => { await flush(); await refresh(); },
     discardFailed: () => {
       commit(dataRef.current!, queueRef.current.slice(1));
