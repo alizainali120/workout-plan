@@ -44,7 +44,9 @@ const num = (v: unknown): number | null => {
  * A date as a Shortcut may format it: ISO 8601, or local wall time such as
  * "Dec 12, 2026 at 12:43 PM" or "12/12/26, 12:43 PM" (read in the user's zone).
  */
-export function parseShortcutDate(raw: unknown, timeZone: string): string | null {
+export function parseShortcutDate(input: unknown, timeZone: string): string | null {
+  // A list of dates arrives one per line; the first is the newest sample.
+  const raw = typeof input === 'string' ? (input.split(/\r?\n/).find((l) => l.trim()) ?? '').trim() : input;
   const iso = parseHaeDate(raw);
   if (iso || typeof raw !== 'string') return iso;
   const cleaned = raw.replace(/[\u202f\u00a0]/g, ' ').replace(/\s+at\s+/i, ' ').trim();

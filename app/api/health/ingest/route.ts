@@ -44,9 +44,25 @@ export async function POST(request: NextRequest) {
     return json({ error: e instanceof Error ? e.message : 'Invalid payload' }, 400);
   }
 
+  // A Shortcut may send an approximate time for a reading that is already
+  // stored; skip any reading with the same values within a day of it.
+  const fresh = [];
+  for (const m of parsed.measurements) {
+    if (m.weight_lb === undefined) { fresh.push(m); continue; }
+    const t = Date.parse(m.measured_at);
+    const { data: near } = await sb.from('body_measurements')
+      .select('measured_at, weight_lb, body_fat_pct')
+      .eq('user_id', tokenRow.user_id).eq('source', 'scale')
+      .gte('measured_at', new Date(t - 86_400_000).toISOString())
+      .lte('measured_at', new Date(t + 86_400_000).toISOString());
+    const same = (near ?? []).some((r) => Date.parse(r.measured_at) !== t && Number(r.weight_lb) === m.weight_lb
+      && (m.body_fat_pct === undefined || r.body_fat_pct === null || Number(r.body_fat_pct) === m.body_fat_pct));
+    if (!same) fresh.push(m);
+  }
+
   const { data: counts, error } = await sb.rpc('ingest_health', {
     p_user: tokenRow.user_id,
-    p_measurements: parsed.measurements,
+    p_measurements: fresh,
     p_activity: parsed.activity,
   });
   if (error) return json({ error: 'Could not save' }, 500);

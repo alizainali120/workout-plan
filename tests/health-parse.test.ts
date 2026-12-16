@@ -60,7 +60,7 @@ describe('Apple Shortcut payload', () => {
     expect(r.errors[0]).toMatch(/weight_date/);
   });
   it('reads local date formats in the user time zone', () => {
-    for (const d of ['Dec 12, 2026 at 12:43 PM', '12/12/26, 12:43\u202fPM', 'December 12, 2026 12:43 PM']) {
+    for (const d of ['Dec 12, 2026 at 12:43 PM', '12/12/26, 12:43\u202fPM', 'December 12, 2026 12:43 PM', '12/12/26, 12:43 PM\n12/16/26, 9:00 PM']) {
       expect(parseHealthPayload({ weight: 167.6, weight_date: d }, 'America/Chicago', now).measurements[0].measured_at, d).toBe('2026-12-12T18:43:00.000Z');
     }
   });
