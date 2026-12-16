@@ -9,6 +9,7 @@ import { TRAVEL_ABS } from '@/lib/program/data';
 import { finishersFor, isLiftDay, newThisWeek, programWeek, slotsFor } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
 import { fmt, prefillFor, sessionCounts, trainingStart, weekProgress } from '@/lib/workout';
+import { insights, slotAdvice, slotOutcomes, type SlotAdvice } from '@/lib/coach';
 import { MondayCheckForm } from './body-forms';
 import { ExerciseCard } from './exercise-card';
 
@@ -40,7 +41,17 @@ export function Today() {
   const abs = day.abs_json.map((a) => ({ id: a.id, title: (sessionLow && TRAVEL_ABS[weekday]?.[a.id]) || a.label }));
   const extras: Item[] = [...abs, ...finishers];
   const changes = newThisWeek(week, settings.delayed_swaps);
-  const firstOpen = slots.find((sl) => sessionSets.filter((s) => s.program_exercise_id === sl.id).length < sl.sets)?.id ?? null;
+  // Advice from past sessions; none in travel mode, where the exercises differ.
+  const advice = new Map<string, SlotAdvice | null>(
+    slots.map((sl) => [sl.id, sessionLow ? null : slotAdvice(slotOutcomes(data, sl, session?.id), program.exercises[sl.exercise_id].is_tracked)]),
+  );
+  const [shown, setShown] = useState<Set<string>>(new Set());
+  const isHidden = (sl: (typeof slots)[number]) =>
+    advice.get(sl.id)?.kind === 'hidden' && !shown.has(sl.id) && !sessionSets.some((s) => s.program_exercise_id === sl.id);
+  const visible = slots.filter((sl) => !isHidden(sl));
+  const hidden = slots.filter(isHidden);
+  const tips = insights(data, today);
+  const firstOpen = visible.find((sl) => sessionSets.filter((s) => s.program_exercise_id === sl.id).length < sl.sets)?.id ?? null;
   const activeSlot = openSlot === null ? firstOpen : openSlot;
 
   const progress = weekProgress(data, today);
@@ -106,6 +117,10 @@ export function Today() {
         </section>
       ) : null}
 
+      {tips.map((t) => (
+        <p key={t.text} className={cn('rounded-2xl px-4 py-3 text-sm', t.tone === 'good' ? 'bg-primary/10 text-primary' : 'bg-amber-300/10 text-amber-200')}>{t.text}</p>
+      ))}
+
       {changes.map((c) => (
         <p key={c.key} className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
           <span className="font-semibold text-primary">New this week:</span> {c.title}
@@ -130,21 +145,23 @@ export function Today() {
             </p>
           ) : null}
           <div className="space-y-3">
-            {slots.map((slot) => (
+            {visible.map((slot) => (
               <ExerciseCard
                 key={`${session.id}:${slot.id}`}
                 session={session}
                 slot={slot}
                 sets={sessionSets.filter((s) => s.program_exercise_id === slot.id)}
                 open={activeSlot === slot.id}
+                advice={advice.get(slot.id) ?? null}
                 onToggle={() => setOpenSlot(activeSlot === slot.id ? '' : slot.id)}
                 onDone={() => {
-                  const next = slots[slots.indexOf(slot) + 1];
+                  const next = visible[visible.indexOf(slot) + 1];
                   setOpenSlot(next ? next.id : '');
                 }}
               />
             ))}
           </div>
+          {hiddenList()}
 
           {extras.length > 0 ? <Checklist title="Abs and cardio" items={extras} checked={session.checklist} onToggle={toggleItem} /> : null}
 
@@ -169,13 +186,27 @@ export function Today() {
     </div>
   );
 
+  function hiddenList() {
+    if (!hidden.length) return null;
+    return (
+      <div className="space-y-1 rounded-2xl bg-secondary/40 px-4 py-3 text-sm text-muted-foreground">
+        {hidden.map((sl) => (
+          <p key={sl.id} className="flex items-center justify-between gap-3">
+            <span>Hidden after {advice.get(sl.id)?.times} skips: {program.exercises[sl.exercise_id].name}</span>
+            <button type="button" onClick={() => setShown(new Set([...shown, sl.id]))} className="shrink-0 font-medium text-primary">Add back</button>
+          </p>
+        ))}
+      </div>
+    );
+  }
+
   function planPreview() {
     const done = data.sessions.find((s) => s.date !== today && s.program_day_id === weekday && s.date >= mondayOf(today) && sessionCounts(s, data.sets));
     return (
       <div className="space-y-3">
         {done ? <p className="rounded-2xl bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">Already done this week on {WEEKDAY_NAMES[isoWeekday(done.date)]}.</p> : null}
         <section className="divide-y divide-border rounded-3xl border border-border bg-card">
-          {slots.map((slot) => {
+          {visible.map((slot) => {
             const ex = program.exercises[slot.exercise_id];
             const p = prefillFor(data, slot, ex);
             return (
@@ -192,6 +223,7 @@ export function Today() {
             );
           })}
         </section>
+        {hiddenList()}
         <button type="button" onClick={start} className="h-14 w-full rounded-2xl bg-primary text-lg font-semibold text-primary-foreground active:opacity-90">
           Start workout
         </button>

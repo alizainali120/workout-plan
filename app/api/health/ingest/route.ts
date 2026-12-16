@@ -10,8 +10,8 @@ function json(body: unknown, status = 200) {
 }
 
 /**
- * Health Auto Export → REST API automation.
- * Authorization: Bearer <token from Settings>. JSON body, "Export version 2".
+ * Apple Shortcut (flat JSON) or Health Auto Export (REST API) → this endpoint.
+ * Authorization: Bearer <token from Settings>.
  */
 export async function POST(request: NextRequest) {
   const auth = request.headers.get('authorization') ?? '';

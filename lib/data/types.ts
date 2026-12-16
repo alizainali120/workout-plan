@@ -49,5 +49,6 @@ export type Op =
   | { kind: 'measurement'; key: string; row: Measurement & { id: string } }
   | { kind: 'delete-measurement'; key: string; id: string }
   | { kind: 'settings'; key: string; patch: Partial<Settings> }
-  | { kind: 'exercise-start'; key: string; id: string; start_weight_lb: number | null };
+  | { kind: 'exercise-start'; key: string; id: string; start_weight_lb: number | null }
+  | { kind: 'slot-exercise'; key: string; id: string; exercise_id: string };
 

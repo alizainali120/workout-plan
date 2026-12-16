@@ -46,3 +46,19 @@ describe('Health Auto Export payload', () => {
     expect(parseHaeDate('garbage')).toBeNull();
   });
 });
+
+describe('Apple Shortcut payload', () => {
+  const now = new Date('2026-12-16T21:00:00-06:00');
+  it('reads weight, body fat, steps and sleep, with numbers as text', () => {
+    const r = parseHealthPayload({ weight: '181.24', weight_date: '2026-12-16T07:01:00-06:00', body_fat: 0.185, steps: '8123', sleep_hours: 7.25 }, 'America/Chicago', now);
+    expect(r.measurements).toEqual([{ measured_at: '2026-12-16T13:01:00.000Z', weight_lb: 181.2, body_fat_pct: 18.5 }]);
+    expect(r.activity).toEqual([{ date: '2026-12-16', steps: 8123, sleep_hours: 7.25 }]);
+  });
+  it('uses the current time when no weight date is sent', () => {
+    expect(parseHealthPayload({ weight: 180 }, 'America/Chicago', now).measurements[0].measured_at).toBe(now.toISOString());
+  });
+  it('rejects an empty payload and out-of-range values', () => {
+    expect(() => parseHealthPayload({}, 'America/Chicago', now)).toThrow(/Nothing to save/);
+    expect(parseHealthPayload({ weight: 5000 }, 'America/Chicago', now).errors).toContain('weight: out of range');
+  });
+});

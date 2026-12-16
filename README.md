@@ -78,7 +78,7 @@ BASE_URL=http://localhost:3100 npm run test:smoke
    ```bash
    npm run seed:private
    ```
-9. Scale readings arrive through Apple Health: turn on Apple Health in the VeSync app so it writes weight and body fat there, then set up Health Auto Export (below).
+9. Scale readings arrive through Apple Health: turn on Apple Health in the VeSync app so it writes weight and body fat there, then set up the Apple Shortcut (below).
 
 ## Vercel deployment and custom domain
 
@@ -91,23 +91,30 @@ BASE_URL=http://localhost:3100 npm run test:smoke
 
 Open `https://fitness.<your-domain>` in Safari, sign in with the emailed code, then **Share → Add to Home Screen**. Open the Home Screen app and sign in there once more; it keeps its own storage.
 
-## Apple Health sync (Health Auto Export)
+## Apple Health sync (Apple Shortcuts)
 
-A web app cannot read HealthKit directly, so the [Health Auto Export](https://www.healthyapps.dev/) iPhone app (premium, for REST API automations) posts your data to this app.
+A web app cannot read HealthKit directly, so a personal Shortcut on your iPhone reads Health and posts to this app. It is free and built into iOS; your data goes straight from the phone to your site.
 
-Data path: VeSync scale → VeSync app → Apple Health → Health Auto Export → `POST /api/health/ingest`.
+Data path: VeSync scale → VeSync app → Apple Health → Shortcut → `POST /api/health/ingest`.
 
-1. In the VeSync app, turn on Apple Health sharing. In the Health app, check which measurements the scale actually writes (*Browse → Body Measurements → Weight/Body Fat Percentage → Data Sources*).
-2. In this app: **Settings → Apple Health → Create sync token.** Copy the URL and the `Authorization` value; the token is shown once and only its SHA-256 hash is stored.
-3. In Health Auto Export: **Automations → New → REST API**.
-   - URL: `https://fitness.<your-domain>/api/health/ingest`
-   - Headers: `Authorization` = `Bearer <token>`
-   - Data type: **Health Metrics**. Select *Weight & Body Mass*, *Body Fat Percentage*, *Step Count* and *Sleep Analysis*.
-   - Format **JSON**, export version **2**, aggregate by **Day** (sleep and steps), date range *Since last sync*.
-   - Use **Manual export** once to test. Settings shows the last sync time.
-4. iOS runs background automations when it chooses, not exactly on schedule. Opening Health Auto Export forces a sync.
+1. In the VeSync app, turn on Apple Health sharing.
+2. In this app: **Settings → Apple Health → Connect.** Copy the URL and the Authorization value; the token is shown once and only its SHA-256 hash is stored.
+3. In **Shortcuts**, create a shortcut named "Send to Form":
+   1. **Find Health Samples** where Type is *Weight*, sort by *Start Date*, *Latest First*, limit 1.
+   2. **Format Date**: the sample's *Start Date*, format *ISO 8601*, include time.
+   3. **Find Health Samples** where Type is *Body Fat Percentage*, latest first, limit 1.
+   4. **Find Health Samples** where Type is *Steps*, Start Date *is today*, **Group By Day**, limit 1.
+   5. **Get Contents of URL**: the URL from step 2, Method **POST**, Header `Authorization` = the Authorization value, Request Body **JSON**:
+      - `weight` (Number) = Weight sample → *Value*
+      - `weight_date` (Text) = Formatted Date
+      - `body_fat` (Number) = Body Fat sample → *Value*
+      - `steps` (Number) = Steps sample → *Value*
+   6. Run it once and allow Health access. Settings shows the last sync time.
+4. **Automation → New → Time of Day**, for example 9:00 PM daily, **Run Immediately**, run "Send to Form".
 
-Weight and body fat arrive as the **scale** series (merged by timestamp). Steps and sleep go to daily activity. InBody scans are only entered by hand. To revoke access, use **Replace token** in Settings.
+Health data is locked while the phone is locked, so a run with the phone locked may send nothing; tap the shortcut any time to sync by hand. Every field is optional and sending twice is harmless. Weight and body fat arrive as the **scale** series, steps go to daily activity, and InBody scans are entered by hand. To revoke access, tap **New token** in Settings.
+
+The endpoint also still accepts Health Auto Export's REST API JSON (export version 2).
 
 ## Data model
 

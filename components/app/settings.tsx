@@ -1,12 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { ChevronDown, Copy, LogOut, RefreshCw } from 'lucide-react';
+import { Copy, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useData, useStore } from '@/lib/data/store';
-import { formatShortDate } from '@/lib/dates';
 import { browserClient } from '@/lib/supabase/browser';
 import { DEMO_MODE } from '@/lib/supabase/env';
 
@@ -20,11 +19,11 @@ export function SettingsScreen() {
     <div className="space-y-4">
       <h1 className="pt-1 text-[28px] font-bold tracking-tight">Settings</h1>
 
-      <Section title="Training">
-        <Row label="Travel mode" hint="Hotel-gym version of every workout: dumbbells, a bench and bodyweight only. Turn it off when you are home.">
+      <section className="rounded-3xl border border-border bg-card p-4">
+        <Row label="Travel mode">
           <Switch checked={settings.low_recovery_mode} onCheckedChange={(v) => store.updateSettings({ low_recovery_mode: v })} aria-label="Travel mode" />
         </Row>
-      </Section>
+      </section>
 
       {store.syncError ? (
         <div className="space-y-2 rounded-3xl bg-destructive/15 p-4 text-sm text-destructive">
@@ -33,20 +32,7 @@ export function SettingsScreen() {
         </div>
       ) : null}
 
-      <details className="group rounded-3xl border border-border bg-card p-4">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Data and sync
-          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="mt-4 space-y-6">
-          <Row label={store.pending ? `${store.pending} change${store.pending === 1 ? '' : 's'} waiting` : 'Everything is synced'} hint={store.online ? undefined : 'Offline: changes sync when you reconnect.'}>
-            <button type="button" onClick={() => void store.syncNow()} className="grid size-11 place-items-center rounded-xl bg-secondary" aria-label="Sync now">
-              <RefreshCw className={store.syncing ? 'size-5 animate-spin' : 'size-5'} />
-            </button>
-          </Row>
-          <HealthSection />
-        </div>
-      </details>
+      <HealthSection />
 
       <Section title="Account">
         <p className="text-sm text-muted-foreground">{store.email}</p>
@@ -101,15 +87,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function SubSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-3">
-      <h3 className="font-medium">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -147,23 +124,21 @@ function HealthSection() {
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success('Copied'));
 
   return (
-    <SubSection title="Apple Health">
-      <p className="text-sm text-muted-foreground">Sends weight, body fat, steps and sleep here through the Health Auto Export iPhone app.</p>
-      {data.healthToken ? (
-        <p className="text-sm">Token created {formatShortDate(data.healthToken.created_at.slice(0, 10))}{data.healthToken.last_used_at ? ` · last sync ${new Date(data.healthToken.last_used_at).toLocaleString()}` : ' · not used yet'}</p>
-      ) : null}
+    <Section title="Apple Health">
+      <p className="text-sm text-muted-foreground">
+        {!data.healthToken ? 'Not connected' : data.healthToken.last_used_at ? `Last sync ${new Date(data.healthToken.last_used_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Waiting for the first sync'}
+      </p>
       {token ? (
         <div className="space-y-2 rounded-2xl bg-secondary/60 p-3 text-sm">
-          <p className="font-medium">Copy this now. It will not be shown again.</p>
+          <p className="font-medium">Shown once. Paste both into the Shortcut.</p>
           <CopyField label="URL" value={endpoint} onCopy={copy} />
-          <CopyField label="Header: Authorization" value={`Bearer ${token}`} onCopy={copy} />
+          <CopyField label="Authorization" value={`Bearer ${token}`} onCopy={copy} />
         </div>
       ) : null}
       <button type="button" disabled={busy || DEMO_MODE} onClick={() => void create()} className="h-12 w-full rounded-2xl bg-secondary font-medium disabled:opacity-50">
-        {busy ? 'Creating…' : data.healthToken ? 'Replace token' : 'Create sync token'}
+        {busy ? 'Creating…' : data.healthToken ? 'New token' : 'Connect'}
       </button>
-      <p className="text-xs text-muted-foreground">Replacing the token stops the old one immediately.</p>
-    </SubSection>
+    </Section>
   );
 }
 

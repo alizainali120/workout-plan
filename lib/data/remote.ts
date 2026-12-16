@@ -116,6 +116,9 @@ export async function applyOp(sb: SupabaseClient, op: Op): Promise<void> {
     case 'exercise-start':
       check(await sb.from('exercises').update({ start_weight_lb: op.start_weight_lb }).eq('id', op.id));
       return;
+    case 'slot-exercise':
+      check(await sb.from('program_exercises').update({ exercise_id: op.exercise_id }).eq('id', op.id));
+      return;
   }
 }
 

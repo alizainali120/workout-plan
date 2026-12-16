@@ -27,6 +27,7 @@ type Store = {
   deleteMeasurement(id: string): void;
   updateSettings(patch: Partial<Settings>): void;
   setStartWeight(exerciseId: string, weight: number | null): void;
+  setSlotExercise(slotId: string, exerciseId: string): void;
   syncNow(): Promise<void>;
   discardFailed(): void;
   signOut(): Promise<void>;
@@ -182,6 +183,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     deleteMeasurement: (id) => mutate({ kind: 'delete-measurement', key: measurementKey(id), id }),
     updateSettings: (patch) => mutate({ kind: 'settings', key: 'settings', patch }),
     setStartWeight: (id, w) => mutate({ kind: 'exercise-start', key: `start:${id}`, id, start_weight_lb: w }),
+    setSlotExercise: (id, exercise_id) => mutate({ kind: 'slot-exercise', key: `slot:${id}`, id, exercise_id }),
     syncNow: async () => { await flush(); await refresh(); },
     discardFailed: () => {
       commit(dataRef.current!, queueRef.current.slice(1));

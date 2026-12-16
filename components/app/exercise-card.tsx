@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown, Repeat2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import type { SlotAdvice } from '@/lib/coach';
 import { useData, useStore } from '@/lib/data/store';
 import type { SessionRecord, SetRecord } from '@/lib/data/types';
 import { perSideFromTotal } from '@/lib/progression';
@@ -26,11 +27,12 @@ type Props = {
   slot: Slot;
   sets: SetRecord[];
   open: boolean;
+  advice: SlotAdvice | null;
   onToggle(): void;
   onDone(): void;
 };
 
-export function ExerciseCard({ session, slot, sets, open, onToggle, onDone }: Props) {
+export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDone }: Props) {
   const data = useData();
   const store = useStore();
   const timer = useRestTimer();
@@ -130,7 +132,10 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone }: Pr
 
   const repLabel = slot.rep_min === slot.rep_max ? `${slot.rep_min}` : `${slot.rep_min}–${slot.rep_max}`;
   const canQuickComplete = !complete && rows.every((r) => r.weight_lb !== null);
-  const alternates = [base.id, ...base.default_alt_ids].filter((id) => id !== performedId);
+  // Alternates work both ways, so a slot switched to an alternate can switch back.
+  const reverse = Object.values(data.program.exercises).filter((e) => e.default_alt_ids.includes(base.id)).map((e) => e.id);
+  const alternates = [...new Set([base.id, ...base.default_alt_ids, ...reverse])].filter((id) => id !== performedId);
+  const altName = advice?.kind === 'make-default' ? data.program.exercises[advice.alt]?.name : undefined;
 
   return (
     <section className={cn('rounded-3xl border bg-card transition-colors', complete ? 'border-primary/25' : 'border-border', open && 'ring-1 ring-primary/20')}>
@@ -154,6 +159,16 @@ export function ExerciseCard({ session, slot, sets, open, onToggle, onDone }: Pr
 
       {open ? (
         <div className="space-y-3 px-4 pb-4">
+          {advice?.kind === 'make-default' && altName ? (
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-primary/10 p-3 text-sm">
+              <span>You did {altName} the last {advice.times} times.</span>
+              <button type="button" onClick={() => store.setSlotExercise(slot.id, advice.alt)} className="shrink-0 rounded-xl bg-primary px-3 py-2 font-semibold text-primary-foreground">Make default</button>
+            </div>
+          ) : advice?.kind === 'nudge' ? (
+            <p className="rounded-2xl bg-amber-300/10 p-3 text-sm text-amber-200">Skipped the last {advice.times} times. This is a key lift, so swap it if the equipment is busy.</p>
+          ) : advice?.kind === 'comeback' ? (
+            <p className="rounded-2xl bg-amber-300/10 p-3 text-sm text-amber-200">Back after {advice.times} skips. Give it a go today.</p>
+          ) : null}
           <div className="space-y-1.5 rounded-2xl bg-secondary/40 p-3 text-sm">
             {prefill.last ? (
               <p className="tabular"><span className="text-muted-foreground">Last time:</span> {formatSets(prefill.last.sets)}</p>

@@ -1,5 +1,6 @@
 /**
- * Parses a Health Auto Export "REST API" JSON payload
+ * Parses either an Apple Shortcut's flat payload (below) or a Health Auto
+ * Export "REST API" JSON payload
  * ({ data: { metrics: [{ name, units, data: [...] }] } }).
  *
  * - body_mass / weight_body_mass and body_fat_percentage → scale readings,
@@ -34,7 +35,50 @@ const STEPS = new Set(['step_count']);
 const SLEEP = new Set(['sleep_analysis']);
 const MAX_POINTS = 5000;
 
-export function parseHealthPayload(input: unknown, timeZone = 'America/Chicago'): HealthParse {
+const num = (v: unknown): number | null => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number.parseFloat(v.replace(',', '.')) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * The flat payload an Apple Shortcut sends:
+ * { "weight": 181.2, "weight_date": "2026-12-16T07:01:00-06:00", "body_fat": 18.5, "steps": 8123, "sleep_hours": 7.2 }
+ * Every field is optional; numbers may arrive as text. Weight is in lb.
+ */
+function parseShortcutPayload(input: Obj, timeZone: string, now: Date): HealthParse {
+  const errors: string[] = [];
+  const measurements: HealthMeasurement[] = [];
+  const activity: HealthActivity[] = [];
+  const weight = num(input.weight);
+  const fat = num(input.body_fat);
+  if (weight !== null || fat !== null) {
+    const at = parseHaeDate(input.weight_date) ?? now.toISOString();
+    const row: HealthMeasurement = { measured_at: at };
+    if (weight !== null) {
+      if (weight > 0 && weight < 1000) row.weight_lb = Math.round(weight * 10) / 10;
+      else errors.push('weight: out of range');
+    }
+    if (fat !== null) {
+      const pct = fat <= 1 ? fat * 100 : fat;
+      if (pct > 0 && pct <= 100) row.body_fat_pct = Math.round(pct * 100) / 100;
+      else errors.push('body fat: out of range');
+    }
+    if (row.weight_lb !== undefined || row.body_fat_pct !== undefined) measurements.push(row);
+  }
+  const steps = num(input.steps);
+  const sleep = num(input.sleep_hours);
+  if (steps !== null || sleep !== null) {
+    const day: HealthActivity = { date: localDateOf(now.toISOString(), timeZone) };
+    if (steps !== null && steps >= 0 && steps < 200_000) day.steps = Math.round(steps);
+    if (sleep !== null && sleep >= 0 && sleep <= 24) day.sleep_hours = Math.round(sleep * 100) / 100;
+    activity.push(day);
+  }
+  if (!measurements.length && !activity.length && !errors.length) throw new Error('Nothing to save: send weight, body_fat, steps or sleep_hours');
+  return { measurements, activity, skipped: 0, errors };
+}
+
+export function parseHealthPayload(input: unknown, timeZone = 'America/Chicago', now = new Date()): HealthParse {
+  if (isObj(input) && !('data' in input)) return parseShortcutPayload(input, timeZone, now);
   if (!isObj(input) || !isObj(input.data) || !Array.isArray(input.data.metrics)) {
     throw new Error('Expected { data: { metrics: [...] } }');
   }
