@@ -101,7 +101,7 @@ export function PhotoCheckCard() {
     <section className="space-y-2 rounded-3xl border border-violet-400/30 bg-violet-400/10 p-4">
       <p className="flex items-center gap-2 font-semibold"><Camera className="size-4 text-violet-300" /> Progress photos</p>
       <p className="text-sm text-muted-foreground">
-        Front, side and back, shirt off, same shorts each time. Same spot and light, in the morning before eating.
+        Front, side and back, in the morning before eating.
       </p>
       <div className="flex items-center gap-4">
         <button type="button" onClick={done} className="h-11 rounded-xl bg-violet-300 px-5 font-semibold text-black">Done</button>
