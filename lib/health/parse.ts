@@ -71,7 +71,8 @@ function parseShortcutPayload(input: Obj, timeZone: string, now: Date): HealthPa
   if (weight !== null || fat !== null) {
     const at = parseShortcutDate(input.weight_date, timeZone);
     if (!at) {
-      errors.push('weight_date: missing or unreadable, weight not saved');
+      const got = input.weight_date === undefined ? 'nothing' : JSON.stringify(input.weight_date).slice(0, 60);
+      errors.push(`weight_date: missing or unreadable (got ${got}), weight not saved`);
     }
     const row: HealthMeasurement = { measured_at: at ?? '' };
     if (weight !== null) {
