@@ -7,6 +7,7 @@ This document lists everything the tracker app prescribes and every rule it uses
 Contents:
 1. What the app recommends each time
 2. The workouts, with gym, hotel and easy-day versions
+   2a. Starting weights, increases and form cues
 3. Home, core, cardio and rest options
 4. Weight progression
 5. Automatic coaching rules
@@ -149,6 +150,62 @@ Home bodyweight, Core at home, and runs, swims or rides can be mixed in.
 **Review:**
 - Is the hotel version of each workout a fair substitute?
 - Should longer trips alternate two hotel versions per workout for more variety?
+
+---
+
+## 2a. Starting weights, increases and form cues
+
+- **Weights** are total pounds including the bar; dumbbells are the weight of one dumbbell.
+- **Starting weights** come from older training notes. The first logged set replaces them.
+- **"First session"** means no starting weight: the first session sets the baseline.
+- **Bodyweight** (BW) moves progress by reps rather than load.
+
+### Main program
+| Exercise | Start | Increase | Notes and form cue |
+|---|---|---|---|
+| Barbell bench press | 115 lb | +5 lb | Start 115–125 and build to 135 (previous best 135, 45 lb per side). Use a spotter or safety arms; alone without them, use the chest press machine. |
+| Incline press (machine or barbell) | first session | +5 lb | |
+| Seated shoulder press (machine) | 90 lb | +5 lb | Start 90–100 and build toward 120. |
+| Lateral raise | 10 lb each | +2.5 lb | 10–12.5 lb each. |
+| Triceps pushdown | first session | +5 lb | |
+| Barbell squat | 95 lb | +5 lb | Start 95–105 and build toward 135 (previous: 135 for 6–8 reps). Finish every set with about 2 reps left. |
+| Leg press | 170 lb | +5 lb | About 170. Reported max about 200; an older log said 210–230 (to confirm). |
+| Seated leg curl | 90 lb | +5 lb | |
+| Seated calf raise | 45 lb | +5 lb | |
+| Lat pulldown | 105 lb | +5 lb | 105–110. Chest up, pull elbows to your back pockets. |
+| Seated cable row | 100 lb | +5 lb | 100–110. |
+| Reverse fly | 7.5 lb each | +2.5 lb | 7.5–10 lb each. |
+| EZ-bar curl | 40 lb | +2.5 lb | |
+| Hammer curl | 15 lb each | +2.5 lb | |
+| Good morning (weeks 1–2) | 75 lb | +5 lb | If a trainer has not checked the hinge, use the alternate until they do. |
+| Romanian deadlift (week 3 on) | first session | +5 lb | Soft knees, push the hips back, bar slides down the thighs; stop before the back rounds. Same hinge caveat. |
+| Leg press, feet high | first session | +5 lb | |
+| Glute bridge (weeks 1–6) | first session | +5 lb | |
+| Hip thrust (week 7 on) | first session | +5 lb | Upper back on the bench, chin tucked, drive through the heels, pause at the top with ribs down. |
+| Leg extension | first session | +5 lb | |
+| Standing chest press (machine) | first session | +5 lb | |
+| Overhead triceps extension | first session | +5 lb | |
+| Preacher curl (machine) or EZ-bar curl | first session | +2.5 lb | |
+
+### Alternates and hotel versions
+All start at the first session unless noted.
+
+| Exercise | Start | Increase | Notes |
+|---|---|---|---|
+| One-arm dumbbell row | 25 lb | +2.5 lb | |
+| Bulgarian split squat | BW | +2.5 lb | Bodyweight first; hold dumbbells once 12 reps is easy. |
+| Single-leg glute bridge, single-leg calf raise | BW | reps | |
+| Push-ups, feet-elevated push-ups | BW | reps | |
+| Dumbbell bench, incline dumbbell, seated dumbbell press, dumbbell curl, dumbbell RDL, dumbbell overhead triceps, dumbbell pullover, goblet squat, walking lunges, step-up | first session | +2.5 lb | |
+| Machines and cables (chest press, lateral raise machine/cable, assisted dips, Smith squat, hack squat, lying leg curl, standing calf raise, assisted pull-up, chest-supported row, face pull, reverse pec deck, preacher machine, rope hammer curl, pull-through, pec deck) | first session | +5 lb, or +2.5 lb for raises, face pull, reverse pec deck and curls | |
+
+### Home and extras
+| Exercise | Start | Increase | Notes |
+|---|---|---|---|
+| Pull-ups | BW | reps | Full hang at the bottom, chin over the bar. Use a band or slow negatives if 5 is not possible yet. |
+| Air squats, reverse lunges, hanging knee raises, triceps dips | BW | reps | |
+| Cable crunch, kettlebell swing | first session | +5 lb | |
+| Farmer's carry | first session | +2.5 lb | Reps = steps. |
 
 ---
 
