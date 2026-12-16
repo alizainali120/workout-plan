@@ -4,26 +4,17 @@ import { Copy, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { useData, useStore } from '@/lib/data/store';
 import { browserClient } from '@/lib/supabase/browser';
 import { DEMO_MODE } from '@/lib/supabase/env';
 
 export function SettingsScreen() {
-  const data = useData();
   const store = useStore();
-  const { settings } = data;
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   return (
     <div className="space-y-4">
       <h1 className="pt-1 text-[28px] font-bold tracking-tight">Settings</h1>
-
-      <section className="rounded-3xl border border-border bg-card p-4">
-        <Row label="Travel mode">
-          <Switch checked={settings.low_recovery_mode} onCheckedChange={(v) => store.updateSettings({ low_recovery_mode: v })} aria-label="Travel mode" />
-        </Row>
-      </section>
 
       {store.syncError ? (
         <div className="space-y-2 rounded-3xl bg-destructive/15 p-4 text-sm text-destructive">
@@ -84,18 +75,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-[15px] font-medium leading-snug">{label}</p>
-        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
   );
 }
 

@@ -28,14 +28,21 @@ async function selectAll<T>(sb: SupabaseClient, table: string, order: string): P
   }
 }
 
+const LEGACY_NAMES = ['Cardio or rest', 'Rest, or easy run'];
+
 /** Seeds the program on first sign-in. Safe to call repeatedly. */
 export async function seedIfNeeded(sb: SupabaseClient): Promise<void> {
   // New exercises (such as travel versions) are added for existing accounts too.
   check(await sb.from('exercises').upsert(EXERCISES, { onConflict: 'user_id,id', ignoreDuplicates: true }));
-  const existing = check(await sb.from('settings').select('user_id').maybeSingle());
-  if (existing) return;
-  check(await sb.from('program_days').upsert(PROGRAM_DAYS, { onConflict: 'user_id,weekday', ignoreDuplicates: true }));
-  check(await sb.from('program_exercises').upsert(PROGRAM_EXERCISES, { onConflict: 'user_id,id', ignoreDuplicates: true }));
+  // New workouts (such as Home) too. Skipped until the database allows their ids.
+  try {
+    check(await sb.from('program_days').upsert(PROGRAM_DAYS, { onConflict: 'user_id,weekday', ignoreDuplicates: true }));
+    check(await sb.from('program_exercises').upsert(PROGRAM_EXERCISES, { onConflict: 'user_id,id', ignoreDuplicates: true }));
+  } catch (e) {
+    if (e instanceof OfflineError) throw e;
+    check(await sb.from('program_days').upsert(PROGRAM_DAYS.filter((d) => d.weekday <= 7), { onConflict: 'user_id,weekday', ignoreDuplicates: true }));
+    check(await sb.from('program_exercises').upsert(PROGRAM_EXERCISES.filter((p) => p.weekday <= 7), { onConflict: 'user_id,id', ignoreDuplicates: true }));
+  }
   check(await sb.from('settings').upsert({}, { onConflict: 'user_id', ignoreDuplicates: true }));
 }
 
@@ -56,7 +63,12 @@ export async function loadAll(sb: SupabaseClient): Promise<AppData> {
     exercises: Object.fromEntries(
       exercises.map((e) => [e.id, { ...e, increment_lb: Number(e.increment_lb), start_weight_lb: num(e.start_weight_lb) }]),
     ),
-    days,
+    // Checklists come from the code; names you set are kept, old default names are updated.
+    days: days.map((d) => {
+      const def = PROGRAM_DAYS.find((x) => x.weekday === d.weekday);
+      if (!def) return d;
+      return { ...d, kind: def.kind, finisher_json: def.finisher_json, abs_json: def.abs_json, name: LEGACY_NAMES.includes(d.name) ? def.name : d.name };
+    }),
     programExercises: pes,
   };
   return {
@@ -116,6 +128,17 @@ export async function applyOp(sb: SupabaseClient, op: Op): Promise<void> {
     case 'exercise-start':
       check(await sb.from('exercises').update({ start_weight_lb: op.start_weight_lb }).eq('id', op.id));
       return;
+    case 'day-name':
+      check(await sb.from('program_days').update({ name: op.name }).eq('weekday', op.id));
+      return;
+    case 'exercise': {
+      const { id, name, equipment, increment_lb, start_weight_lb, default_alt_ids, form_cue, is_tracked, start_note } = op.row;
+      check(await sb.from('exercises').upsert(
+        { id, name, equipment, increment_lb, start_weight_lb, default_alt_ids, form_cue, is_tracked, start_note },
+        { onConflict: 'user_id,id' },
+      ));
+      return;
+    }
     case 'slot-exercise':
       check(await sb.from('program_exercises').update({ exercise_id: op.exercise_id }).eq('id', op.id));
       return;

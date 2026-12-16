@@ -1,6 +1,5 @@
-import { addDays, mondayOf } from './dates';
 import { suggest, type LoggedSet, type PastSession, type Suggestion } from './progression';
-import { isLiftDay, plannedSessionsPerWeek, type Slot } from './program/schedule';
+import type { Slot } from './program/schedule';
 import type { ExerciseDef } from './program/types';
 import type { AppData, SessionRecord, SetRecord } from './data/types';
 
@@ -30,9 +29,16 @@ export type Prefill = {
   rows: { weight_lb: number | null; reps: number }[];
 };
 
-export function prefillFor(data: AppData, slot: Slot, exercise: ExerciseDef, excludeSessionId?: string): Prefill {
+export function prefillFor(data: AppData, slot: Slot, exercise: ExerciseDef, excludeSessionId?: string, easy = false): Prefill {
   const history = historyFor(data, exercise.id, excludeSessionId);
-  const suggestion = suggest(history, { ...slot, increment_lb: exercise.increment_lb }, exercise.start_weight_lb);
+  const increment = exercise.equipment === 'bodyweight' ? 0 : exercise.increment_lb;
+  let suggestion = suggest(history, { ...slot, increment_lb: increment }, exercise.start_weight_lb);
+  if (easy && suggestion.kind === 'increase' && history[0]) {
+    const top = topSet(history[0].sets);
+    suggestion = { kind: 'hold', weight_lb: top?.weight_lb ?? suggestion.weight_lb, reps: slot.rep_min, reason: 'Easy day: same weight as last time, and stop 2–3 reps before it gets hard.' };
+  } else if (easy) {
+    suggestion = { ...suggestion, reason: `Easy day: ${suggestion.reason.charAt(0).toLowerCase()}${suggestion.reason.slice(1)} Stop 2–3 reps before it gets hard.` };
+  }
   const last = history[0] ?? null;
   const rows = Array.from({ length: slot.sets }, (_, i) => {
     // On a hold, repeat last time's reps per set; otherwise start at the bottom of the range.
@@ -67,27 +73,6 @@ export function trainingStart(data: AppData, today: string): string {
 /** A session counts once it has a logged set, is finished, or was trainer-led. */
 export function sessionCounts(s: SessionRecord, sets: SetRecord[]): boolean {
   return !!s.finished_at || s.is_trainer_session || sets.some((x) => x.session_id === s.id);
-}
-
-export function weekProgress(data: AppData, today: string) {
-  const monday = mondayOf(today);
-  const sunday = addDays(monday, 6);
-  const done = new Set<string>();
-  for (const s of data.sessions) {
-    if (s.date < monday || s.date > sunday) continue;
-    const day = data.program.days.find((d) => d.weekday === s.program_day_id);
-    if (day?.kind !== 'lift' || !sessionCounts(s, data.sets)) continue;
-    done.add(`${s.date}:${s.program_day_id}`);
-  }
-  const doneWeekdays = new Set(
-    data.sessions.filter((s) => s.date >= monday && s.date <= sunday && done.has(`${s.date}:${s.program_day_id}`)).map((s) => s.program_day_id),
-  );
-  return {
-    done: done.size,
-    planned: plannedSessionsPerWeek(data.program),
-    liftDays: [1, 2, 3, 4, 5, 6, 7].filter((d) => isLiftDay(data.program, d)),
-    doneWeekdays,
-  };
 }
 
 /** Latest top set of each tracked lift, across its exercise ids. */

@@ -20,6 +20,8 @@ export type FinisherItem = {
   easy?: boolean;
   optional?: boolean;
   detail?: string;
+  /** Overrides the generated title, e.g. "Cindy". */
+  title?: string;
 };
 
 export type AbsItem = { id: string; label: string };

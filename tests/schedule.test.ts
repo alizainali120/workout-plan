@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISES, PROGRAM_DAYS, PROGRAM_EXERCISES } from '@/lib/program/data';
-import { finishersFor, isLiftDay, newThisWeek, plannedSessionsPerWeek, programWeek, slotsFor } from '@/lib/program/schedule';
+import { finishersFor, isLiftDay, newThisWeek, programWeek, slotsFor } from '@/lib/program/schedule';
 import type { Program } from '@/lib/program/types';
 
 const program: Program = { exercises: Object.fromEntries(EXERCISES.map((e) => [e.id, e])), days: PROGRAM_DAYS, programExercises: PROGRAM_EXERCISES };
@@ -64,7 +64,6 @@ describe('travel mode', () => {
   const travel = { ...base, low_recovery_mode: true };
   it('keeps all five lift days and full sets', () => {
     expect([1, 2, 3, 4, 5, 6, 7].filter((d) => isLiftDay(program, d))).toEqual([1, 2, 4, 5, 6]);
-    expect(plannedSessionsPerWeek(program)).toBe(5);
     expect(slotsFor(program, 1, 3, travel).map((s) => s.sets)).toEqual(slotsFor(program, 1, 3, base).map((s) => s.sets));
   });
   it('uses only dumbbell and bodyweight exercises', () => {
@@ -89,9 +88,11 @@ describe('travel mode', () => {
 });
 
 describe('incline walk', () => {
-  it('starts the incline about 2 points lower in weeks 1–2', () => {
+  it('keeps leg-day walks easy and has no week-based incline rule', () => {
     const mon = PROGRAM_DAYS.find((d) => d.weekday === 1)!;
-    expect(finishersFor(mon, 1, false)[0].detail).toContain('6–10%');
-    expect(finishersFor(mon, 3, false)[0].detail).toContain('8–12%');
+    const tue = PROGRAM_DAYS.find((d) => d.weekday === 2)!;
+    expect(finishersFor(mon, 1, false)[0]).toMatchObject({ kind: 'walk', easy: false });
+    expect(finishersFor(mon, 1, false)[0].detail).toBe(finishersFor(mon, 5, false)[0].detail);
+    expect(finishersFor(tue, 1, false)[0]).toMatchObject({ kind: 'walk', easy: true });
   });
 });

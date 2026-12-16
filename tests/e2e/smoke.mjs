@@ -20,7 +20,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 
 await page.goto(`${base}/#today`, { waitUntil: 'networkidle' });
-await page.getByRole('tab', { name: 'Mon' }).click();
+await page.getByRole('button', { name: 'Change' }).click();
+await page.getByRole('button', { name: /^Upper A/ }).click();
 
 await context.setOffline(true);
 let taps = 0;

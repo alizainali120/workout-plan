@@ -188,6 +188,30 @@ export const EXERCISES: ExerciseDef[] = [
   ex('sl-glute-bridge', 'Single-leg glute bridge', 'bodyweight', { start_weight_lb: 0 }),
   ex('sl-calf-raise', 'Single-leg calf raise on a step', 'dumbbell', { start_weight_lb: 0 }),
   ex('db-step-up', 'Dumbbell step-up', 'dumbbell'),
+
+  // Home workout: a pull-up bar and bodyweight.
+  ex('pull-up', 'Pull-ups', 'bodyweight', { start_weight_lb: 0, form_cue: 'Full hang at the bottom, chin over the bar. Use a band or slow negatives if you cannot reach 5.' }),
+  ex('air-squat', 'Air squats', 'bodyweight', { start_weight_lb: 0 }),
+  ex('reverse-lunge', 'Reverse lunges (each leg)', 'bodyweight', { start_weight_lb: 0 }),
+  ex('hanging-knee-raise', 'Hanging knee raises', 'bodyweight', { start_weight_lb: 0 }),
+
+  // Common extras to add to a workout.
+  ex('dip', 'Triceps dips (bars or bench)', 'bodyweight', { start_weight_lb: 0 }),
+  ex('cable-crunch', 'Cable crunch', 'cable'),
+  ex('kettlebell-swing', 'Kettlebell swing', 'kettlebell'),
+  ex('farmer-carry', "Farmer's carry (reps = steps)", 'dumbbell'),
+];
+
+/** Offered under "Add exercise" before you have added anything yourself. */
+export const SUGGESTED_EXTRAS = ['dip', 'pull-up', 'face-pull', 'hammer-curl', 'hanging-knee-raise', 'cable-crunch', 'kettlebell-swing', 'farmer-carry'];
+
+/** Cardio you can add to any workout. Ticked in the checklist. */
+export const CARDIO_EXTRAS = [
+  { id: 'cardio:run', title: 'Run' },
+  { id: 'cardio:treadmill', title: 'Treadmill or incline walk' },
+  { id: 'cardio:bike', title: 'Bike' },
+  { id: 'cardio:rower', title: 'Rower' },
+  { id: 'cardio:stairs', title: 'Stair climber' },
 ];
 
 /**
@@ -279,6 +303,13 @@ export const PROGRAM_EXERCISES: ProgramExerciseDef[] = [
     id: 'fri-hip-thrust', weekday: 5, exercise_id: 'hip-thrust', position: 3, sets: 3, rep_min: 10, rep_max: 12,
     rest_seconds: BIG, active_from_week: 7, active_to_week: null, swap_key: 'hip-thrust',
   },
+  ...day(8, [
+    ['home-pullup', 'pull-up', 4, 5, 10, BIG],
+    ['home-pushup', 'push-up', 3, 10, 20, SMALL],
+    ['home-squat', 'air-squat', 3, 20, 25, SMALL],
+    ['home-lunge', 'reverse-lunge', 3, 10, 12, SMALL],
+    ['home-knee-raise', 'hanging-knee-raise', 3, 10, 15, SMALL],
+  ]),
   ...day(6, [
     ['sat-chest-press', 'standing-chest-press', 3, 10, 12, BIG],
     ['sat-lateral', 'lateral-raise', 4, 12, 15, SMALL],
@@ -305,14 +336,17 @@ export const PROGRAM_DAYS: ProgramDayDef[] = [
     ],
   },
   {
-    weekday: 3, name: 'Cardio or rest', kind: 'cardio',
-    finisher_json: [{ id: 'walk', kind: 'walk', minutes: '30–40', easy: true, optional: true }],
+    weekday: 3, name: 'Run or cardio', kind: 'cardio',
+    finisher_json: [
+      { id: 'run', kind: 'run', minutes: '20–30', detail: 'Easy, conversational pace. Outside when it is not too cold; otherwise the treadmill.' },
+      { id: 'walk', kind: 'walk', minutes: '30–40', easy: true, optional: true },
+    ],
     abs_json: [],
   },
   {
     weekday: 4, name: 'Upper B: back and biceps', kind: 'lift',
     finisher_json: [
-      { id: 'hiit', kind: 'hiit', minutes: 8, detail: 'Bike or rower: 30 s hard (RPE 8, not all-out) / 30 s easy × 8. Alt: stair climber or ski erg.' },
+      { id: 'hiit', kind: 'hiit', minutes: 8, detail: '8 rounds of 30 seconds hard, 30 seconds easy, on any machine: bike, rower, stair climber or treadmill. Hard means breathing heavily and able to say only a few words, about 8 out of 10, not a flat-out sprint. Easy means slow pedalling or walking.' },
       { id: 'walk', kind: 'walk', minutes: 12 },
     ],
     abs_json: [
@@ -328,7 +362,7 @@ export const PROGRAM_DAYS: ProgramDayDef[] = [
   {
     weekday: 6, name: 'Shoulders, arms and abs', kind: 'lift',
     finisher_json: [
-      { id: 'hiit', kind: 'hiit', minutes: 10, detail: 'Treadmill: 30 s hard run / 30 s walk × 10. Alt: bike.' },
+      { id: 'hiit', kind: 'hiit', minutes: 10, detail: '10 rounds on the treadmill: run fast for 30 seconds, then walk for 30 seconds. Fast means about 8 out of 10 effort, not a flat-out sprint. A bike works too.' },
       { id: 'walk', kind: 'walk', minutes: 10 },
     ],
     abs_json: [
@@ -337,9 +371,28 @@ export const PROGRAM_DAYS: ProgramDayDef[] = [
     ],
   },
   {
-    weekday: 7, name: 'Rest, or easy run', kind: 'rest',
-    finisher_json: [{ id: 'run', kind: 'run', minutes: '20–30', detail: 'Easy, conversational pace, or walk instead. Skip it if your legs are sore.', optional: true }],
+    weekday: 7, name: 'Rest', kind: 'rest',
+    finisher_json: [{ id: 'walk', kind: 'walk', minutes: '20–30', easy: true, optional: true }],
     abs_json: [],
+  },
+  {
+    weekday: 8, name: 'Home: bodyweight', kind: 'lift',
+    finisher_json: [{ id: 'cindy', kind: 'hiit', minutes: 20, title: 'Cindy: 20 min', detail: 'As many rounds as you can: 5 pull-ups, 10 push-ups, 15 air squats.' }],
+    abs_json: [
+      { id: 'abs-1', label: 'Plank 3 × 45 s' },
+      { id: 'abs-2', label: 'Hollow hold 3 × 20–30 s' },
+    ],
+  },
+  {
+    weekday: 9, name: 'Core: at home', kind: 'cardio',
+    finisher_json: [],
+    abs_json: [
+      { id: 'core-1', label: 'Plank 3 × 45 s' },
+      { id: 'core-2', label: 'Dead bug 3 × 10 each side' },
+      { id: 'core-3', label: 'Hanging knee raise or lying leg raise 3 × 12' },
+      { id: 'core-4', label: 'Side plank 2 × 30 s each side' },
+      { id: 'core-5', label: 'Bicycle crunch 3 × 20' },
+    ],
   },
 ];
 

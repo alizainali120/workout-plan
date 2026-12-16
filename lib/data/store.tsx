@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { browserClient } from '../supabase/browser';
 import { DEMO_MODE } from '../supabase/env';
 import type { Measurement } from '../metrics';
-import type { Settings } from '../program/types';
+import type { ExerciseDef, Settings } from '../program/types';
 import { demoData } from './demo';
 import { clearLocal, enqueue, loadLocal, measurementKey, overlay, saveLocal, sessionKey } from './outbox';
 import { OfflineError, applyOp, loadAll, seedIfNeeded } from './remote';
@@ -28,6 +28,8 @@ type Store = {
   updateSettings(patch: Partial<Settings>): void;
   setStartWeight(exerciseId: string, weight: number | null): void;
   setSlotExercise(slotId: string, exerciseId: string): void;
+  renameDay(id: number, name: string): void;
+  addExercise(row: ExerciseDef): void;
   syncNow(): Promise<void>;
   discardFailed(): void;
   signOut(): Promise<void>;
@@ -184,6 +186,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     updateSettings: (patch) => mutate({ kind: 'settings', key: 'settings', patch }),
     setStartWeight: (id, w) => mutate({ kind: 'exercise-start', key: `start:${id}`, id, start_weight_lb: w }),
     setSlotExercise: (id, exercise_id) => mutate({ kind: 'slot-exercise', key: `slot:${id}`, id, exercise_id }),
+    renameDay: (id, name) => mutate({ kind: 'day-name', key: `day:${id}`, id, name }),
+    addExercise: (row) => mutate({ kind: 'exercise', key: `exercise:${row.id}`, row }),
     syncNow: async () => { await flush(); await refresh(); },
     discardFailed: () => {
       commit(dataRef.current!, queueRef.current.slice(1));

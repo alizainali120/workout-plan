@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Check, ChevronDown, Repeat2 } from 'lucide-react';
+import { Check, ChevronDown, Repeat2, SkipForward, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { SlotAdvice } from '@/lib/coach';
 import { useData, useStore } from '@/lib/data/store';
@@ -9,6 +9,7 @@ import { perSideFromTotal } from '@/lib/progression';
 import type { Slot } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
 import { fmt, formatSets, prefillFor } from '@/lib/workout';
+import { ExercisePicker } from './exercise-picker';
 import { useRestTimer } from './rest-timer';
 import { Stepper } from './stepper';
 
@@ -28,17 +29,23 @@ type Props = {
   sets: SetRecord[];
   open: boolean;
   advice: SlotAdvice | null;
+  easy?: boolean;
+  /** Added to this workout rather than part of the plan: Skip becomes Remove. */
+  extra?: boolean;
+  skipped?: boolean;
+  onSkip(skip: boolean): void;
   onToggle(): void;
   onDone(): void;
 };
 
-export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDone }: Props) {
+export function ExerciseCard({ session, slot, sets, open, advice, easy, extra, skipped, onSkip, onToggle, onDone }: Props) {
   const data = useData();
   const store = useStore();
   const timer = useRestTimer();
   const draftKey = `draft:${session.id}:${slot.id}`;
   const [draft, setDraftState] = useState<Draft>(() => (typeof window === 'undefined' ? {} : readDraft(draftKey)));
   const [showAlts, setShowAlts] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   const setDraft = (d: Draft) => {
     setDraftState(d);
@@ -48,7 +55,7 @@ export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDo
   const base = data.program.exercises[slot.exercise_id];
   const performedId = sets[0]?.performed_exercise_id ?? draft.perform ?? slot.exercise_id;
   const exercise = data.program.exercises[performedId] ?? base;
-  const prefill = prefillFor(data, slot, exercise, session.id);
+  const prefill = prefillFor(data, slot, exercise, session.id, easy);
   const step = exercise.increment_lb;
 
   const rows = Array.from({ length: slot.sets }, (_, i) => {
@@ -126,6 +133,7 @@ export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDo
 
   const swap = (id: string) => {
     setShowAlts(false);
+    setPicking(false);
     setDraft({ ...draft, perform: id, rows: undefined });
     if (sets.length) persist(sets.map((s) => ({ ...s, performed_exercise_id: id })));
   };
@@ -136,6 +144,22 @@ export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDo
   const reverse = Object.values(data.program.exercises).filter((e) => e.default_alt_ids.includes(base.id)).map((e) => e.id);
   const alternates = [...new Set([base.id, ...base.default_alt_ids, ...reverse])].filter((id) => id !== performedId);
   const altName = advice?.kind === 'make-default' ? data.program.exercises[advice.alt]?.name : undefined;
+
+  const skip = () => {
+    if (sets.length) persist([]);
+    localStorage.removeItem(draftKey);
+    onSkip(true);
+  };
+
+  if (skipped) {
+    return (
+      <section className="flex items-center gap-3 rounded-3xl border border-dashed border-border px-4 py-3">
+        <SkipForward className="size-4 shrink-0 text-muted-foreground" />
+        <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Skipped: {exercise.name}</p>
+        <button type="button" onClick={() => onSkip(false)} className="h-9 shrink-0 rounded-xl px-3 text-sm font-medium text-primary active:bg-accent">Undo</button>
+      </section>
+    );
+  }
 
   return (
     <section className={cn('rounded-3xl border bg-card transition-colors', complete ? 'border-primary/25' : 'border-border', open && 'ring-1 ring-primary/20')}>
@@ -214,13 +238,18 @@ export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDo
             </button>
           ) : null}
 
-          {alternates.length > 0 ? <div className="flex justify-end">
-            <button type="button" onClick={() => setShowAlts((v) => !v)} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-primary active:bg-accent">
-              <Repeat2 className="size-4" /> Swap
+          <div className="flex justify-between">
+            <button type="button" onClick={skip} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted-foreground active:bg-accent">
+              {extra ? <><Trash2 className="size-4" /> Remove</> : <><SkipForward className="size-4" /> Skip</>}
             </button>
-          </div> : null}
+            {!extra ? (
+              <button type="button" onClick={() => { setShowAlts((v) => !v); setPicking(false); }} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-primary active:bg-accent">
+                <Repeat2 className="size-4" /> Swap
+              </button>
+            ) : null}
+          </div>
 
-          {showAlts ? (
+          {showAlts && !picking ? (
             <div className="grid gap-2">
               {alternates.map((id) => (
                 <button key={id} type="button" onClick={() => swap(id)} className="flex h-12 items-center justify-between rounded-2xl border border-border px-4 text-left text-sm active:bg-accent">
@@ -228,8 +257,12 @@ export function ExerciseCard({ session, slot, sets, open, advice, onToggle, onDo
                   {id === base.id ? <Badge variant="secondary">Program</Badge> : null}
                 </button>
               ))}
+              <button type="button" onClick={() => setPicking(true)} className="flex h-12 items-center rounded-2xl px-4 text-left text-sm font-medium text-primary active:bg-accent">
+                Something else…
+              </button>
             </div>
           ) : null}
+          {picking ? <ExercisePicker title="Swap for" exclude={[performedId]} onPick={swap} onClose={() => { setPicking(false); setShowAlts(false); }} /> : null}
         </div>
       ) : null}
     </section>

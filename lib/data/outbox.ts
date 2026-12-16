@@ -88,6 +88,12 @@ export function overlay(server: AppData, queue: Op[]): AppData {
         if (ex) program = { ...program, exercises: { ...program.exercises, [op.id]: { ...ex, start_weight_lb: op.start_weight_lb } } };
         break;
       }
+      case 'day-name':
+        program = { ...program, days: program.days.map((d) => (d.weekday === op.id ? { ...d, name: op.name } : d)) };
+        break;
+      case 'exercise':
+        program = { ...program, exercises: { ...program.exercises, [op.row.id]: op.row } };
+        break;
       case 'slot-exercise':
         program = { ...program, programExercises: program.programExercises.map((pe) => (pe.id === op.id ? { ...pe, exercise_id: op.exercise_id } : pe)) };
         break;

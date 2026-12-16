@@ -34,7 +34,7 @@ beforeAll(async () => {
     grant usage on schema auth to anon, authenticated;
     grant usage on schema public to anon, authenticated, service_role;
   `);
-  for (const f of ['20261216000000_remove_superseded_schema.sql', '20261216000100_fitness_schema.sql']) {
+  for (const f of ['20261216000000_remove_superseded_schema.sql', '20261216000100_fitness_schema.sql', '20261217000000_flexible_workouts.sql']) {
     await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
   }
 });

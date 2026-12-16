@@ -33,10 +33,6 @@ export function isLiftDay(program: Program, weekday: number): boolean {
   return program.days.find((d) => d.weekday === weekday)?.kind === 'lift';
 }
 
-export function plannedSessionsPerWeek(program: Program): number {
-  return program.days.filter((d) => isLiftDay(program, d.weekday)).length;
-}
-
 export type Slot = ProgramExerciseDef & { sets: number };
 
 /**
@@ -53,36 +49,40 @@ export function slotsFor(program: Program, weekday: number, week: number, settin
     });
 }
 
-export type FinisherView = { id: string; title: string; detail?: string; optional?: boolean };
+export type FinisherView = { id: string; kind: 'walk' | 'run' | 'hiit'; easy?: boolean; title: string; detail?: string; optional?: boolean };
 
 /** Finisher text for the week, honoring travel mode and the week 1–2 incline rule. */
 export function finishersFor(day: ProgramDayDef, week: number, travel: boolean, delayed: readonly string[] = []): FinisherView[] {
   const items: FinisherView[] = [];
   for (const f of day.finisher_json as FinisherItem[]) {
     if (f.kind === 'hiit') {
+      if (f.title) {
+        items.push({ id: f.id, kind: 'hiit', title: f.title, detail: f.detail });
+        continue;
+      }
       if (travel) {
-        items.push({ id: f.id, title: `HIIT ${f.minutes} min`, detail: 'Treadmill or bike if there is one; otherwise high knees, jumping jacks or burpees. 30 s hard / 30 s easy.' });
+        items.push({ id: f.id, kind: 'hiit', title: `HIIT ${f.minutes} min`, detail: `${f.minutes} rounds of 30 seconds hard, 30 seconds easy. Treadmill or bike if there is one; otherwise high knees, jumping jacks or burpees.` });
         continue;
       }
       let detail = f.detail;
       if (day.weekday === 6 && isSwapActive('kettlebell-swing', Math.max(week, 1), delayed)) {
         detail = `${detail} From week 5 you may use kettlebell swings for some rounds.`;
       }
-      items.push({ id: f.id, title: `HIIT ${f.minutes} min`, detail });
+      items.push({ id: f.id, kind: 'hiit', title: `HIIT ${f.minutes} min`, detail });
     } else if (f.kind === 'walk') {
-      const incline = f.incline ?? (week <= 2 ? '6–10%' : '8–12%');
-      const pace = f.easy ? 'easy pace' : '2.8–3.5 mph';
-      const note = !f.incline && week <= 2 ? ' (weeks 1–2: about 2 points lower)' : '';
+      const incline = f.incline ?? '8–12%';
       items.push({
         id: f.id,
-        title: `${f.easy ? 'Easy incline walk' : 'Incline walk'} ${f.minutes} min`,
+        kind: 'walk',
+        easy: f.easy || !!f.incline,
+        title: `${f.easy ? 'Easy walk' : 'Incline walk'} ${f.minutes} min`,
         detail: travel
           ? `Treadmill at ${incline} if the hotel has one; otherwise walk outside or take the stairs.`
-          : `${incline} at ${pace}${note}. No holding the rails; ease off for the last 2 min.`,
+          : f.easy ? 'Easy pace, little or no incline.' : f.incline ? `${incline} at an easy pace; your legs already worked today.` : `${incline} at 2.8–3.5 mph. No holding the rails.`,
         optional: f.optional,
       });
     } else {
-      items.push({ id: f.id, title: `Easy run ${f.minutes} min`, detail: f.detail, optional: f.optional });
+      items.push({ id: f.id, kind: 'run', title: `Easy run ${f.minutes} min`, detail: f.detail, optional: f.optional });
     }
   }
   return items;

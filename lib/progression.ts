@@ -53,6 +53,13 @@ export function suggest(history: PastSession[], p: Prescription, startWeight: nu
   const allTop = last.sets.length >= p.sets && last.sets.every((x) => x.reps >= p.rep_max);
   const formGood = last.sets.every((x) => x.form_ok);
 
+  // Bodyweight moves progress by reps, not load.
+  if (p.increment_lb === 0) {
+    return allTop
+      ? { kind: 'increase', weight_lb: weight, reps: p.rep_max, reason: `Every set hit ${p.rep_max}: add a rep or two, or slow the lowering.` }
+      : { kind: 'hold', weight_lb: weight, reps: p.rep_min, reason: `Beat last time: aim for more reps, up to ${p.rep_max}.` };
+  }
+
   if (allTop && formGood) {
     return {
       kind: 'increase',
