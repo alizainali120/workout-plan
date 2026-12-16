@@ -64,11 +64,13 @@ export function Progress() {
       </Card>
 
       <Card title="Main lifts" subtitle="Heaviest set each session">
-        <div className="grid grid-cols-2 gap-2">
-          {TRACKED_LIFTS.map((t) => (
-            <MiniLine key={t.key} title={t.label} data={topSetSeries(data, t.exerciseIds)} dataKey="weight" color="var(--chart-1)" unit=" lb" />
-          ))}
-        </div>
+        {TRACKED_LIFTS.some((t) => topSetSeries(data, t.exerciseIds).length) ? (
+          <div className="grid grid-cols-2 gap-2">
+            {TRACKED_LIFTS.map((t) => (
+              <MiniLine key={t.key} title={t.label} data={topSetSeries(data, t.exerciseIds)} dataKey="weight" color="var(--chart-1)" unit=" lb" />
+            ))}
+          </div>
+        ) : <Empty text="Bench, squat, lat pulldown and RDL show up here once you log them." />}
       </Card>
 
       {activity.length ? (
@@ -110,7 +112,7 @@ function MiniLine<T extends { date: string }>({ title, data, dataKey, color, uni
             <Line dataKey={dataKey} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
-      ) : <div className="h-14" />}
+      ) : data.length ? <p className="h-14 pt-2 text-xs text-muted-foreground">One session so far</p> : <p className="pt-1 text-xs text-muted-foreground">Not logged yet</p>}
     </div>
   );
 }
@@ -119,11 +121,23 @@ function StepsBars({ data, today }: { data: { date: string; steps: number | null
   // Today is still in progress, so it is drawn but left out of the average.
   const done = data.filter((d) => d.date < today && (d.steps ?? 0) > 0);
   const avg = done.length ? done.reduce((a, b) => a + (b.steps ?? 0), 0) / done.length : null;
+  const todaySteps = data.find((d) => d.date === today)?.steps ?? null;
+  // One slot per day, so a single day of data is a single thin bar.
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const date = addDays(today, i - 13);
+    return { date, steps: data.find((d) => d.date === date)?.steps ?? null };
+  });
   return (
     <div>
-      <p className="tabular text-2xl font-bold">{avg === null ? '–' : Math.round(avg).toLocaleString()}<span className="text-sm font-medium text-muted-foreground"> a day</span></p>
+      {avg !== null ? (
+        <p className="tabular text-2xl font-bold">{Math.round(avg).toLocaleString()}<span className="text-sm font-medium text-muted-foreground"> a day</span></p>
+      ) : (
+        <p className="tabular text-2xl font-bold">{(todaySteps ?? 0).toLocaleString()}<span className="text-sm font-medium text-muted-foreground"> so far today</span></p>
+      )}
+      {avg !== null && todaySteps !== null ? <p className="tabular text-xs text-muted-foreground">Today so far: {todaySteps.toLocaleString()}</p> : null}
       <ResponsiveContainer width="100%" height={64}>
-        <BarChart data={data} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
+        <BarChart data={days} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
+          <YAxis hide domain={[0, (max: number) => Math.max(max, 10000)]} />
           <Bar dataKey="steps" fill="var(--chart-2)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
