@@ -6,6 +6,7 @@ import { useData, useStore } from '@/lib/data/store';
 import type { Food, FoodLog } from '@/lib/data/types';
 import { addDays, todayIn } from '@/lib/dates';
 import { logFrom, parseLabel, relog, STARTERS, TARGETS, totals, usual, weekAverage } from '@/lib/food';
+import { checkFood, reference } from '@/lib/food-check';
 import { cn } from '@/lib/utils';
 import { Stepper } from './stepper';
 
@@ -246,6 +247,22 @@ function FoodForm({ initial, onSave, onCancel, onArchive }: { initial: Draft; on
   const [d, setD] = useState<Draft>(initial);
   const [paste, setPaste] = useState('');
   const [showPaste, setShowPaste] = useState(false);
+  // Warnings shown for exactly these numbers; editing anything hides them.
+  const [warned, setWarned] = useState<{ key: string; thenLog: boolean; issues: string[] } | null>(null);
+  const key = JSON.stringify(d);
+  const issues = warned?.key === key ? warned.issues : [];
+  const ref = reference(d.name);
+
+  const trySave = (thenLog: boolean) => {
+    const found = checkFood(d);
+    if (found.length && warned?.key !== key) return setWarned({ key, thenLog, issues: found });
+    onSave(d, thenLog);
+  };
+  const useTypical = () => {
+    if (!ref) return;
+    setD({ ...d, serving: ref.serving, kcal: ref.kcal, protein_g: ref.protein_g, carbs_g: ref.carbs_g, fat_g: ref.fat_g, estimate: true });
+    setWarned(null);
+  };
 
   const applyPaste = (text: string) => {
     const got = parseLabel(text);
@@ -265,7 +282,7 @@ function FoodForm({ initial, onSave, onCancel, onArchive }: { initial: Draft; on
   );
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave(d, !initial.id); }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); trySave(!initial.id); }} className="space-y-4">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">{initial.id ? 'Edit food' : 'New food'}</h1>
         <button type="button" onClick={onCancel} className="text-sm text-muted-foreground">Cancel</button>
@@ -289,6 +306,12 @@ function FoodForm({ initial, onSave, onCancel, onArchive }: { initial: Draft; on
           <span className="block text-xs text-muted-foreground">Name</span>
           <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Protein bar (Costco)" className="h-12 w-full rounded-xl bg-background px-3 outline-none" />
         </label>
+        {ref ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-background px-3 py-2 text-xs text-muted-foreground">
+            <span>Typical {ref.name.toLowerCase()}: {ref.kcal} kcal · {ref.protein_g} g protein for {ref.serving}</span>
+            <button type="button" onClick={useTypical} className="shrink-0 rounded-lg bg-secondary px-2.5 py-1.5 font-medium text-foreground">Use</button>
+          </div>
+        ) : null}
         <label className="block space-y-1">
           <span className="block text-xs text-muted-foreground">One serving is</span>
           <input value={d.serving} onChange={(e) => setD({ ...d, serving: e.target.value })} placeholder="1 bar, 6 wings, 1 cup" className="h-12 w-full rounded-xl bg-background px-3 outline-none" />
@@ -308,9 +331,22 @@ function FoodForm({ initial, onSave, onCancel, onArchive }: { initial: Draft; on
         </label>
       </div>
 
+      {issues.length ? (
+        <div role="alert" className="space-y-2 rounded-2xl border border-amber-300/40 bg-amber-300/10 p-3 text-sm">
+          <p className="font-semibold text-amber-200">Are you sure? This looks off.</p>
+          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            {issues.map((i) => <li key={i}>{i}</li>)}
+          </ul>
+          <div className="flex gap-2 pt-1">
+            {ref ? <button type="button" onClick={useTypical} className="h-10 flex-1 rounded-xl bg-secondary text-sm font-medium">Use typical numbers</button> : null}
+            <button type="button" onClick={() => onSave(d, warned!.thenLog)} className="h-10 flex-1 rounded-xl border border-amber-300/40 text-sm font-medium text-amber-200">Save anyway</button>
+          </div>
+        </div>
+      ) : null}
+
       <button type="submit" className="h-12 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">{initial.id ? 'Save' : 'Save and log one'}</button>
       {!initial.id ? (
-        <button type="button" onClick={() => onSave(d, false)} className="h-11 w-full rounded-2xl text-sm font-medium text-muted-foreground">Save without logging</button>
+        <button type="button" onClick={() => trySave(false)} className="h-11 w-full rounded-2xl text-sm font-medium text-muted-foreground">Save without logging</button>
       ) : onArchive ? (
         <button type="button" onClick={onArchive} className="h-11 w-full rounded-2xl text-sm font-medium text-destructive">Remove from my foods</button>
       ) : null}
