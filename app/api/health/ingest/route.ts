@@ -64,6 +64,18 @@ export async function POST(request: NextRequest) {
     if (!same) fresh.push(m);
   }
 
+  // Steps and active energy only grow during a day. A run while the phone is
+  // locked sees only what was recorded since locking, so never lower a total.
+  const dates = parsed.activity.map((a) => a.date);
+  if (dates.length) {
+    const { data: stored } = await sb.from('activity_daily').select('*').eq('user_id', tokenRow.user_id).in('date', dates);
+    for (const a of parsed.activity) {
+      const old = (stored ?? []).find((r) => r.date === a.date) as { steps?: number | null; active_kcal?: number | null } | undefined;
+      if (a.steps !== undefined && (old?.steps ?? 0) > a.steps) a.steps = old!.steps!;
+      if (a.active_kcal !== undefined && Number(old?.active_kcal ?? 0) > a.active_kcal) a.active_kcal = Number(old!.active_kcal);
+    }
+  }
+
   const { data: counts, error } = await sb.rpc('ingest_health', {
     p_user: tokenRow.user_id,
     p_measurements: fresh,
