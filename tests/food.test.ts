@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Food, FoodLog } from '@/lib/data/types';
-import { logFrom, parseLabel, totals, usual, weekAverage } from '@/lib/food';
+import { logFrom, parseLabel, relog, totals, usual, weekAverage } from '@/lib/food';
 
 // Synthetic foods and logs only.
 const food = (id: string, name: string, kcal = 100, protein_g = 10): Food => ({
@@ -60,5 +60,20 @@ describe('logging', () => {
     expect(weekAverage(days.flatMap((d) => [log(f, d), log(f, d)]), '2026-12-16')).toBeNull();
     const avg = weekAverage(days.flatMap((d) => [log(f, d), log(f, d), log(f, d)]), '2026-12-16');
     expect(avg).toMatchObject({ kcal: 2400, protein_g: 150, days: 3 });
+  });
+});
+
+describe('editing a logged entry', () => {
+  it('changes servings using the entry’s own per-serving numbers', () => {
+    const l = logFrom(food('a', 'Orange chicken', 490, 25), 1, '2026-12-16');
+    const two = relog(l, 2);
+    expect(two).toMatchObject({ id: l.id, servings: 2, kcal: 980, protein_g: 50, carbs_g: 10, fat_g: 6 });
+    expect(relog(two, 1.5)).toMatchObject({ kcal: 735, protein_g: 37.5 });
+  });
+
+  it('picks up a corrected food', () => {
+    const l = logFrom(food('a', 'Orange chiken', 49, 2), 2, '2026-12-16');
+    const fixed = relog(l, l.servings, food('a', 'Orange chicken', 490, 25));
+    expect(fixed).toMatchObject({ name: 'Orange chicken', servings: 2, kcal: 980, protein_g: 50 });
   });
 });

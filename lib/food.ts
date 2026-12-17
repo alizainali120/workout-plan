@@ -33,6 +33,27 @@ export function logFrom(food: Food, servings: number, date: string, now = new Da
 }
 
 /**
+ * A logged entry changed to `servings`. Per-serving numbers come from `food`
+ * when given (to pick up a corrected food), else from the entry itself.
+ */
+export function relog(log: FoodLog, servings: number, food?: Food | null, now = new Date()): FoodLog {
+  const per: Macros = food ?? {
+    kcal: log.kcal / log.servings, protein_g: log.protein_g / log.servings,
+    carbs_g: log.carbs_g / log.servings, fat_g: log.fat_g / log.servings,
+  };
+  return {
+    ...log,
+    name: food?.name ?? log.name,
+    servings,
+    kcal: Math.round(per.kcal * servings),
+    protein_g: r1(per.protein_g * servings),
+    carbs_g: r1(per.carbs_g * servings),
+    fat_g: r1(per.fat_g * servings),
+    updated_at: now.toISOString(),
+  };
+}
+
+/**
  * Your usual foods, best first: how often you log them, counting double
  * those eaten around this time of day, and a little extra for the last week.
  */

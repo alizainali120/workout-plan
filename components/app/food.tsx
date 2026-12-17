@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { useData, useStore } from '@/lib/data/store';
 import type { Food, FoodLog } from '@/lib/data/types';
 import { addDays, todayIn } from '@/lib/dates';
-import { logFrom, parseLabel, STARTERS, TARGETS, totals, usual, weekAverage } from '@/lib/food';
+import { logFrom, parseLabel, relog, STARTERS, TARGETS, totals, usual, weekAverage } from '@/lib/food';
 import { cn } from '@/lib/utils';
 import { Stepper } from './stepper';
 
@@ -25,6 +25,8 @@ export function FoodScreen() {
   const [servings, setServings] = useState(1);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [confirmDelete, setConfirmDelete] = useState('');
+  const [openLog, setOpenLog] = useState('');
+  const [logServings, setLogServings] = useState(1);
 
   const foods = data.foods.filter((f) => !f.archived);
   const dayLogs = data.foodLogs.filter((l) => l.date === date).sort((a, b) => a.logged_at.localeCompare(b.logged_at));
@@ -51,8 +53,26 @@ export function FoodScreen() {
     const row: Food = { ...d, name: d.name.trim(), serving: d.serving.trim() || '1 serving', id: d.id ?? crypto.randomUUID(), archived: false, updated_at: new Date().toISOString() };
     store.saveFood(row);
     setEditing(null);
-    if (thenLog) log(row);
-    else toast.success('Saved. Past days keep their old numbers.');
+    if (thenLog) return log(row);
+    // A correction applies to this day's entries of the food; earlier days keep theirs.
+    const fixed = d.id ? dayLogs.filter((l) => l.food_id === d.id) : [];
+    for (const l of fixed) store.logFood(relog(l, l.servings, row));
+    toast.success(fixed.length ? `Saved, and updated ${fixed.length === 1 ? 'the entry' : `${fixed.length} entries`} on this day.` : 'Saved. Past days keep their old numbers.');
+  };
+
+  const toggleLog = (l: FoodLog) => {
+    setConfirmDelete('');
+    if (openLog === l.id) return setOpenLog('');
+    setOpenLog(l.id);
+    setLogServings(l.servings);
+  };
+
+  const saveServings = (l: FoodLog) => {
+    if (logServings !== l.servings) {
+      store.logFood(relog(l, logServings));
+      toast.success(`${l.name} changed to ${logServings} serving${logServings === 1 ? '' : 's'}`, { action: { label: 'Undo', onClick: () => store.logFood(l) } });
+    }
+    setOpenLog('');
   };
 
   const remove = (l: FoodLog) => {
@@ -109,18 +129,39 @@ export function FoodScreen() {
           <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Nothing logged yet.</p>
         ) : (
           <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
-            {dayLogs.map((l) => (
-              <li key={l.id} className="flex items-center gap-2 px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{l.name}{l.servings !== 1 ? ` × ${l.servings}` : ''}</p>
-                  <p className="text-xs text-muted-foreground">{macroLine(l)}</p>
-                </div>
-                <button type="button" onClick={() => remove(l)} aria-label={`Remove ${l.name}`}
-                  className={cn('h-8 shrink-0 rounded-full px-2 text-xs', confirmDelete === l.id ? 'bg-destructive/20 px-3 text-destructive' : 'text-muted-foreground')}>
-                  {confirmDelete === l.id ? 'Remove' : <X className="size-4" />}
-                </button>
-              </li>
-            ))}
+            {dayLogs.map((l) => {
+              const food = l.food_id ? data.foods.find((f) => f.id === l.food_id) : undefined;
+              const open = openLog === l.id;
+              return (
+                <li key={l.id}>
+                  <div className="flex items-center gap-2 px-3 py-2.5">
+                    <button type="button" onClick={() => toggleLog(l)} aria-expanded={open} className="min-w-0 flex-1 text-left">
+                      <p className="truncate text-sm font-medium">{l.name}{l.servings !== 1 ? ` × ${l.servings}` : ''}</p>
+                      <p className="text-xs text-muted-foreground">{macroLine(l)}</p>
+                    </button>
+                    <button type="button" onClick={() => remove(l)} aria-label={`Remove ${l.name}`}
+                      className={cn('h-8 shrink-0 rounded-full px-2 text-xs', confirmDelete === l.id ? 'bg-destructive/20 px-3 text-destructive' : 'text-muted-foreground')}>
+                      {confirmDelete === l.id ? 'Remove' : <X className="size-4" />}
+                    </button>
+                  </div>
+                  {open ? (
+                    <div className="space-y-2 border-t border-border p-3">
+                      <div className="flex items-center gap-3">
+                        <Stepper value={logServings} step={0.5} min={0.5} max={20} onChange={(v) => setLogServings(v && v > 0 ? v : 0.5)} label="Servings" />
+                        <button type="button" onClick={() => saveServings(l)} className="h-11 flex-1 rounded-xl bg-primary font-semibold text-primary-foreground">
+                          Save · {r((l.kcal / l.servings) * logServings)} kcal
+                        </button>
+                      </div>
+                      {food ? (
+                        <button type="button" onClick={() => { setOpenLog(''); setEditing(food); }} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground">
+                          <Pencil className="size-4" /> Wrong numbers? Edit {food.name}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -136,7 +177,8 @@ export function FoodScreen() {
           </button>
         </div>
 
-        {(q ? matches : foods.filter((f) => !usualFoods.includes(f))).map((f) => (
+        {!q && foods.length > 0 ? <h2 className="px-1 pt-1 text-sm font-semibold text-muted-foreground">Your foods · tap to pick servings</h2> : null}
+        {(q ? matches : foods).map((f) => (
           <div key={f.id} className="rounded-2xl border border-border bg-card">
             <div className="flex items-center gap-2 p-3">
               <button type="button" onClick={() => { setPicked(picked?.id === f.id ? null : f); setServings(1); }} className="min-w-0 flex-1 text-left">
