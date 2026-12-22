@@ -9,6 +9,7 @@ import { TRACKED_LIFTS } from '@/lib/program/data';
 import { cn } from '@/lib/utils';
 import { fmt, topSetSeries } from '@/lib/workout';
 import { dayKcal } from '@/lib/energy';
+import { ActivityRings } from './activity-rings';
 
 const axis = { stroke: 'var(--muted-foreground)', fontSize: 11, tickLine: false, axisLine: false } as const;
 const tooltipStyle = {
@@ -34,6 +35,7 @@ export function Progress() {
   return (
     <div className="space-y-4">
       <h1 className="pt-1 text-[28px] font-bold tracking-tight">Progress</h1>
+      <ActivityRings />
       <Card title="Body weight" subtitle="Last 90 days · line is the 7-day average">
         {weights.length ? (
           <ResponsiveContainer width="100%" height={200}>

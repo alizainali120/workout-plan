@@ -348,6 +348,8 @@ The app watches what is actually logged and adjusts:
 | Food (calories, protein, carbs, fat) | Logged in the app from a personal food list (section 9) | The first lever for fat loss |
 | Progress photos (every 4 weeks) | Reminder only; photos stay on the phone | Visual check |
 
+**Activity rings** (Progress): each day closes up to three rings — a workout logged (rest days do not count), 8,000 steps, 160 g protein — summed for the week (goal 5 workouts) or month.
+
 Deliberately not tracked: sleep, heart rate, body-fat scans.
 
 ---

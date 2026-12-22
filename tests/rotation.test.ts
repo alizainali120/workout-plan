@@ -75,3 +75,22 @@ describe('cardio', () => {
     expect(walkAdvice([w(), w('hard')]).target).toEqual({ incline: 9, mph: 3 });
   });
 });
+
+describe('activity rings', () => {
+  it('counts workouts, steps and protein goals per day, ignoring rest days and future days', async () => {
+    const { ringsFor, summarize, weekDates, monthDates } = await import('@/lib/activity');
+    const d = {
+      sessions: [session('2026-12-21', 1), session('2026-12-22', 7), session('2026-12-23', 2)],
+      sets: [],
+      activity: [{ date: '2026-12-21', steps: 9000, sleep_hours: null }, { date: '2026-12-22', steps: 4000, sleep_hours: null }],
+      foodLogs: [{ date: '2026-12-21', protein_g: 100 }, { date: '2026-12-21', protein_g: 70 }],
+    } as unknown as AppData;
+    const week = weekDates('2026-12-22');
+    expect(week[0]).toBe('2026-12-21');
+    const days = ringsFor(d, week, '2026-12-22');
+    expect(days[0]).toMatchObject({ workout: true, steps: 9000, protein_g: 170 });
+    expect(days[1]).toMatchObject({ workout: false, steps: 4000, protein_g: null });
+    expect(summarize(days)).toEqual({ days: 2, workouts: 1, stepsGoal: 1, proteinGoal: 1, allThree: 1 });
+    expect(monthDates('2026-12-22', 10)).toHaveLength(28); // February 2026
+  });
+});
