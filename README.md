@@ -172,6 +172,29 @@ Health data is locked while the phone is locked, so a run with the phone locked 
 
 The endpoint also still accepts Health Auto Export's REST API JSON (export version 2).
 
+## Food from Siri, and meal-time reminders (Apple Shortcuts)
+
+Both use the same token as the Health sync (Settings → Apple Health). Neither needs a server schedule: the phone runs them.
+
+**"Hey Siri, log food"** — logs from your own food list, no app opening:
+1. New shortcut named **Log food**.
+2. **Dictate Text** (or **Ask for Input** → Text, to type).
+3. **Get Contents of URL**: `https://<your-domain>/api/food/quick`, Method **POST**, Header `Authorization` = the Authorization value, Request Body **JSON**: `text` (Text) = Dictated Text.
+4. **Get Dictionary Value** `message` from *Contents of URL* → **Show Notification** (or **Speak Text**) with it.
+
+Say it like "two eggs and a greek yogurt" or "half a protein bar". Amounts can be words or numbers. Each item is matched to a food you have saved; anything it cannot match confidently is read back to you ("Not in your foods: chipotle bowl") so you can add it once in the app. Put the shortcut on the Action button, Back Tap or a home-screen widget for one-press logging.
+
+**Barcode from the Shortcut** (optional): a second shortcut with **Scan QR or Barcode**, then the same **Get Contents of URL** with `barcode` (Text) = the scanned code. It finds the product in your foods or in Open Food Facts and logs one serving.
+
+**Meal-time reminders:** a shortcut **Food check** with **Get Contents of URL** `https://<your-domain>/api/food/nudge` (Method GET, the same `Authorization` header) → **Get Dictionary Value** `message` → **If** it *has any value* → **Show Notification**. Then **Automation → Time of Day** at **1:30 PM**, **7:30 PM** and **9:30 PM**, **Run Immediately**, running Food check. It stays silent when you have already logged:
+- 1:30 PM: only if nothing was logged since 10:30 AM;
+- 7:30 PM: only if nothing was logged since 4 PM (it says what you have so far);
+- 9:30 PM: only if the day looks thin (under 3 entries or 1,200 kcal), as a nudge to open Food, where a **Missed anything today?** card lists each meal with your usual foods.
+
+It reads no Health data, so it works with the phone locked.
+
+**Barcodes in the app:** the barcode button next to New on the Food tab opens the camera. A product you have scanned before is found in your own list; a new one is looked up in [Open Food Facts](https://world.openfoodfacts.org) (free, open data) and opens prefilled for you to check and save. Run `supabase db push` once for the `foods.barcode` column.
+
 ## Data model
 
 - `settings`: time zone; `low_recovery_mode` is the Hotel gym switch.

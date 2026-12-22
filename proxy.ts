@@ -1,7 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC = ['/login', '/auth/confirm', '/api/health/ingest'];
+// Shortcut endpoints check their own bearer token instead of a session cookie.
+const PUBLIC = ['/login', '/auth/confirm', '/api/health/ingest', '/api/food/quick', '/api/food/nudge'];
 
 /** Refreshes the Supabase session cookie and sends signed-out visitors to /login. */
 export async function proxy(request: NextRequest) {

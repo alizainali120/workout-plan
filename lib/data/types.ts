@@ -60,6 +60,8 @@ export type Food = {
   /** A guess (restaurant food) rather than a label. */
   estimate: boolean;
   archived: boolean;
+  /** EAN/UPC digits when the food came from a scan. Omitted, not null, when absent so older databases accept the row. */
+  barcode?: string | null;
   updated_at: string;
 };
 

@@ -1,13 +1,16 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, ClipboardPaste, Pencil, Plus, Search, X } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { Barcode, ChevronLeft, ChevronRight, ClipboardPaste, Loader2, Pencil, Plus, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useData, useStore } from '@/lib/data/store';
 import type { Food, FoodLog } from '@/lib/data/types';
-import { addDays, todayIn } from '@/lib/dates';
+import { lookupBarcode, sameBarcode } from '@/lib/barcode';
+import { addDays, todayIn, zonedWallTimeToISO } from '@/lib/dates';
 import { logFrom, parseLabel, relog, STARTERS, TARGETS, totals, usual, weekAverage } from '@/lib/food';
 import { checkFood, reference } from '@/lib/food-check';
+import { localHour } from '@/lib/food-nudge';
 import { cn } from '@/lib/utils';
+import { BarcodeScanner } from './barcode-scanner';
 import { Stepper } from './stepper';
 
 const r = (n: number) => Math.round(n);
@@ -28,6 +31,8 @@ export function FoodScreen() {
   const [confirmDelete, setConfirmDelete] = useState('');
   const [openLog, setOpenLog] = useState('');
   const [logServings, setLogServings] = useState(1);
+  const [scanning, setScanning] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
 
   const foods = data.foods.filter((f) => !f.archived);
   const dayLogs = data.foodLogs.filter((l) => l.date === date).sort((a, b) => a.logged_at.localeCompare(b.logged_at));
@@ -47,6 +52,33 @@ export function FoodScreen() {
     setQuery('');
     toast.success(`${food.name}${n !== 1 ? ` × ${n}` : ''} logged`, { action: { label: 'Undo', onClick: () => store.deleteFoodLog(row.id) } });
   };
+
+  // A scan finds the food in your own list first, then asks Open Food Facts.
+  const onCode = useCallback(async (code: string) => {
+    setScanning(false);
+    const own = data.foods.find((f) => !f.archived && sameBarcode(f.barcode, code));
+    if (own) {
+      setQuery(own.name);
+      setPicked(own);
+      setServings(1);
+      return void toast.success(`${own.name}: pick servings and log.`);
+    }
+    setLookingUp(true);
+    try {
+      const found = await lookupBarcode(code);
+      if (found) {
+        setEditing({ ...EMPTY, ...found, estimate: false });
+        toast.success('Found it. Check the numbers against the label, then save.');
+      } else {
+        setEditing({ ...EMPTY, barcode: code });
+        toast('Not in Open Food Facts yet. Fill it in once from the label; the next scan finds it.');
+      }
+    } catch {
+      toast.error('Could not reach Open Food Facts. Check your connection, or add the food by hand.');
+    } finally {
+      setLookingUp(false);
+    }
+  }, [data.foods]);
 
   const save = (d: Draft, thenLog: boolean) => {
     if (!d.name.trim()) return void toast.error('Give it a name.');
@@ -111,6 +143,8 @@ export function FoodScreen() {
         ) : null}
       </section>
 
+      <CatchUp date={date} today={today} logs={dayLogs} />
+
       {usualFoods.length > 0 ? (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold text-muted-foreground">Your usual · tap to log one</h2>
@@ -173,10 +207,14 @@ export function FoodScreen() {
             <Search className="size-4 text-muted-foreground" />
             <input value={query} onChange={(e) => { setQuery(e.target.value); setPicked(null); }} placeholder="Search your foods" className="h-full flex-1 bg-transparent outline-none" />
           </label>
+          <button type="button" onClick={() => setScanning(true)} disabled={lookingUp} aria-label="Scan a barcode" className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-card text-primary disabled:opacity-50">
+            {lookingUp ? <Loader2 className="size-5 animate-spin" /> : <Barcode className="size-5" />}
+          </button>
           <button type="button" onClick={() => setEditing({ ...EMPTY, name: query.trim() })} className="flex h-12 items-center gap-1 rounded-2xl bg-primary px-4 font-semibold text-primary-foreground">
             <Plus className="size-4" /> New
           </button>
         </div>
+        {scanning ? <BarcodeScanner onCode={onCode} onClose={() => setScanning(false)} /> : null}
 
         {!q && foods.length > 0 ? <h2 className="px-1 pt-1 text-sm font-semibold text-muted-foreground">Your foods · tap to pick servings</h2> : null}
         {(q ? matches : foods).map((f) => (
@@ -224,6 +262,81 @@ export function FoodScreen() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+const MEALS = [
+  { label: 'Breakfast', hour: 8 },
+  { label: 'Lunch', hour: 13 },
+  { label: 'Snack', hour: 16 },
+  { label: 'Dinner', hour: 19 },
+] as const;
+
+/**
+ * Evening catch-up: when a day looks thin (fewer than 3 entries or under
+ * 1,200 kcal), list the meals with nothing logged near them and your usual
+ * foods for that time. A tap logs it at that meal's time, so "your usual"
+ * keeps learning what you eat when.
+ */
+function CatchUp({ date, today, logs }: { date: string; today: string; logs: FoodLog[] }) {
+  const data = useData();
+  const store = useStore();
+  const tz = data.settings.timezone;
+  const doneKey = `food-catchup-done:${date}`;
+  const [dismissed, setDismissed] = useState(() => typeof window !== 'undefined' && localStorage.getItem(doneKey) === '1');
+  const [shownFor, setShownFor] = useState(date);
+  if (shownFor !== date) {
+    setShownFor(date);
+    setDismissed(typeof window !== 'undefined' && localStorage.getItem(doneKey) === '1');
+  }
+
+  const nowHour = localHour(new Date().toISOString(), tz);
+  const kcal = logs.reduce((sum, l) => sum + l.kcal, 0);
+  const due = date < today || nowHour >= 18;
+  if (dismissed || !due || (logs.length >= 3 && kcal >= 1200)) return null;
+
+  const loggedHours = logs.map((l) => localHour(l.logged_at, tz));
+  const open = MEALS.filter((m) => (date < today || m.hour <= nowHour) && !loggedHours.some((h) => Math.abs(h - m.hour) <= 2));
+  if (!open.length) return null;
+
+  const add = (food: Food, hour: number, meal: string) => {
+    const at = new Date(zonedWallTimeToISO(`${date}T${String(hour).padStart(2, '0')}:00:00`, tz));
+    const row = logFrom(food, 1, date, at);
+    store.logFood(row);
+    toast.success(`${food.name} added to ${meal.toLowerCase()}`, { action: { label: 'Undo', onClick: () => store.deleteFoodLog(row.id) } });
+  };
+  const finish = () => {
+    localStorage.setItem(doneKey, '1');
+    setDismissed(true);
+  };
+
+  return (
+    <section className="space-y-3 rounded-3xl border border-primary/30 bg-card p-4">
+      <div>
+        <h2 className="font-semibold">{date === today ? 'Missed anything today?' : 'Missed anything that day?'}</h2>
+        <p className="text-sm text-muted-foreground">Tap what you had. Search below for anything else.</p>
+      </div>
+      {open.map((m) => {
+        const options = usual(data.foods, data.foodLogs, today, m.hour, 4);
+        return (
+          <div key={m.label} className="space-y-1.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{m.label}</h3>
+            {options.length ? (
+              <div className="flex flex-wrap gap-2">
+                {options.map((f) => (
+                  <button key={f.id} type="button" onClick={() => add(f, m.hour, m.label)} className="rounded-full border border-border bg-background px-3 py-2 text-sm">
+                    {f.name} <span className="text-muted-foreground">· {r(f.kcal)}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nothing usual yet for this time. Use search below.</p>
+            )}
+          </div>
+        );
+      })}
+      <button type="button" onClick={finish} className="h-10 w-full rounded-xl bg-secondary text-sm font-medium">That is everything</button>
+    </section>
   );
 }
 
@@ -302,6 +415,7 @@ function FoodForm({ initial, onSave, onCancel, onArchive }: { initial: Draft; on
           </div>
         ) : null}
 
+        {d.barcode ? <p className="text-xs text-muted-foreground">Barcode {d.barcode} · saved with the food, so the next scan finds it.</p> : null}
         <label className="block space-y-1">
           <span className="block text-xs text-muted-foreground">Name</span>
           <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="Protein bar (Costco)" className="h-12 w-full rounded-xl bg-background px-3 outline-none" />

@@ -396,3 +396,7 @@ A second sync at 9 PM saves the full day's totals without a notification.
 - **Starting points** (protein bar, wings, chicken, eggs, Greek yogurt, whey, rice, banana) can be copied into the list after checking the numbers.
 - Servings can be halves (0.5, 1.5…). Earlier days can be filled in with the day arrows.
 - The app shows the 7-day average and feeds it into the weight advice (section 5).
+- **Barcode:** scan a package in the Food tab; known products come from your own list, new ones from Open Food Facts, prefilled to check.
+- **By voice:** "Hey Siri, log food" → "two eggs and a greek yogurt" logs from your own list without opening the app; anything unknown is read back to add once.
+- **Reminders (iPhone Shortcut automations, no server schedule):** 1:30 PM if nothing since mid-morning, 7:30 PM if nothing since 4 PM, 9:30 PM if the day looks thin. Silent on well-logged days.
+- **Evening catch-up:** after 6 PM, or on an earlier day, a thin day shows **Missed anything?** with each meal's usual foods, logged at that meal's time.
