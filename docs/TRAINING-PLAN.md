@@ -30,9 +30,9 @@ Every time the Workout screen opens, the app decides in this order.
 3. **Rest** is suggested instead after **three training days in a row** (gym or home bodyweight), or when **5 of the last 6 days** were training days, so there are never more than 5 in any 7.
 
 **What can be changed**
-- **Change** opens the full list: the five gym workouts, Home bodyweight, Core at home, Run or cardio, and Rest.
+- **Change** opens the full list: the five gym workouts, Power and core, Home bodyweight, Core at home, Run or cardio, and Rest.
   - Picking another gym workout moves the rotation along from there. For example, doing Lower B today makes Shoulders/arms the next suggestion.
-  - Home, Core, Run/cardio and Rest do not move the gym rotation.
+  - Power and core, Home, Core, Run/cardio and Rest do not move the gym rotation. Power and core and Home count as training days for the rest rules.
 - Two **switches** on the same screen:
   - **Hotel gym:** dumbbell and bodyweight versions of every exercise (section 2).
   - **Easy day:** for tired days. One set fewer per exercise (minimum 2), no weight increases, no HIIT.
@@ -224,6 +224,28 @@ All start at the first session unless noted.
 - **Abs:** plank 3 × 45 s; hollow hold 3 × 20–30 s.
 - Counts as a training day for the "rest after three days" rule. Does not move the gym rotation.
 
+### Power and core: med ball, push press, pull-ups
+From the trainer session of Dec 22, 2026. Picked from **Change** (for example in place of a rest-from-the-gym day, or when the trainer is there); it is not part of the gym rotation. Explosive power, upper-body strength, rotational core and lower back.
+
+| Exercise | Sets × reps | Rest | Start | Substitute when the equipment differs |
+|---|---|---|---|---|
+| **Superset 1** | | | | |
+| Medicine ball rotational wall throw | 3 × 5 each side | 75 s | first session | Cable woodchop; throw to a partner |
+| Kneeling-to-standing medicine ball slam | 3 × 5–8 | 75 s | 12 lb ball | Kettlebell swing. Use a slam ball, not a bouncy wall ball |
+| **Superset 2** | | | | |
+| Dumbbell push press | 3 × 6–8 | 120 s | 25 lb each | Kettlebell or barbell push press; seated dumbbell press |
+| Pull-ups | 3 × 4–6 | 120 s | BW | Assisted pull-up machine; band; lat pulldown |
+| Negative pull-ups (3–5 s lowering) | 2 × 2–3 | 120 s | BW | Assisted machine with slow lowering; slow lat pulldown |
+| Low cable crossover fly (low to high) | 3 × 12–15 | 75 s | 12 lb per side | One arm at a time on a single column; bands; pec deck |
+| **Core and lower back** | | | | |
+| Cable woodchop, low to high | 3 × 10–12 each side | 75 s | first session | Any low pulley with one handle; band or dumbbell chop |
+| Rotational back extension (Roman chair) | 2 × 10–12 (turns alternate) | 75 s | BW | Flat back extension bench; superman or bird dog |
+
+- **Cardio:** easy walk 10 min at 4–8% incline.
+- About 15 hard sets once the light med-ball work is left out, in line with the gym days.
+- Every exercise card shows a start → finish drawing, what to use when the gym's equipment differs, and a demo video. The videos were picked by hand: NASM for the push press and pull-ups, others from trainer channels. Exercises without a picked video get a "Find a demo video" search link.
+- Woodchop and rotational back extension are also offered under **Add exercise**, so they can go on the end of any gym day.
+
 ### Core: at home (no equipment)
 Plank 3 × 45 s · dead bug 3 × 10 each side · hanging knee raise or lying leg raise 3 × 12 · side plank 2 × 30 s each side · bicycle crunch 3 × 20.
 
@@ -325,6 +347,8 @@ The app watches what is actually logged and adjusts:
 | Workout calories | Estimated by the app: METs, and the ACSM walking/running formulas when incline and speed are logged | Motivation only |
 | Food (calories, protein, carbs, fat) | Logged in the app from a personal food list (section 9) | The first lever for fat loss |
 | Progress photos (every 4 weeks) | Reminder only; photos stay on the phone | Visual check |
+
+**Activity rings** (Progress): each day closes up to three rings — a workout logged (rest days do not count), 8,000 steps, 160 g protein — summed for the week (goal 5 workouts) or month.
 
 Deliberately not tracked: sleep, heart rate, body-fat scans.
 

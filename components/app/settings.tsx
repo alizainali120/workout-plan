@@ -19,7 +19,11 @@ export function SettingsScreen() {
       {store.syncError ? (
         <div className="space-y-2 rounded-3xl bg-destructive/15 p-4 text-sm text-destructive">
           <p>The server rejected a change: {store.syncError}</p>
-          <button type="button" onClick={store.discardFailed} className="h-10 rounded-xl bg-destructive/20 px-3 font-medium">Discard that change</button>
+          <p className="text-destructive/80">It stays on this phone and retries every 20 seconds. Discarding deletes it for good, so only do that if it keeps failing after an app update.</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void store.syncNow()} className="h-10 rounded-xl bg-destructive/20 px-3 font-medium">Try again now</button>
+            <button type="button" onClick={store.discardFailed} className="h-10 rounded-xl px-3 font-medium text-destructive/80">Discard that change</button>
+          </div>
         </div>
       ) : null}
 

@@ -114,13 +114,25 @@ export async function loadAll(sb: SupabaseClient): Promise<AppData> {
   };
 }
 
+/**
+ * Rows read back from the server carry user_id; rows made on the phone do not.
+ * Sent together in one upsert, PostgREST writes NULL for the missing user_id
+ * (instead of the auth.uid() default), which row-level security rejects. The
+ * database fills in user_id itself, so it is never sent.
+ */
+export function withoutOwner<T extends object>(row: T): Omit<T, 'user_id'> {
+  const { user_id: _owner, ...rest } = row as T & { user_id?: unknown };
+  void _owner;
+  return rest;
+}
+
 /** Applies one queued op. Idempotent: replaying it produces the same rows. */
 export async function applyOp(sb: SupabaseClient, op: Op): Promise<void> {
   switch (op.kind) {
     case 'session': {
       const { session, sets } = op;
-      check(await sb.from('sessions').upsert(session, { onConflict: 'id' }));
-      if (sets.length) check(await sb.from('set_logs').upsert(sets, { onConflict: 'client_id' }));
+      check(await sb.from('sessions').upsert(withoutOwner(session), { onConflict: 'id' }));
+      if (sets.length) check(await sb.from('set_logs').upsert(sets.map(withoutOwner), { onConflict: 'client_id', defaultToNull: false }));
       // Remove sets that were un-ticked since the last sync.
       let del = sb.from('set_logs').delete().eq('session_id', session.id);
       if (sets.length) del = del.not('client_id', 'in', `(${sets.map((s) => s.client_id).join(',')})`);
@@ -159,10 +171,10 @@ export async function applyOp(sb: SupabaseClient, op: Op): Promise<void> {
       return;
     }
     case 'food':
-      check(await sb.from('foods').upsert(op.row, { onConflict: 'id' }));
+      check(await sb.from('foods').upsert(withoutOwner(op.row), { onConflict: 'id' }));
       return;
     case 'food-log':
-      check(await sb.from('food_logs').upsert(op.row, { onConflict: 'id' }));
+      check(await sb.from('food_logs').upsert(withoutOwner(op.row), { onConflict: 'id' }));
       return;
     case 'delete-food-log':
       check(await sb.from('food_logs').delete().eq('id', op.id));

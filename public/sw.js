@@ -3,7 +3,7 @@
  * Today opens with no signal. Workout data lives in IndexedDB, never here.
  * API responses and auth routes are never cached.
  */
-const VERSION = 'form-v2';
+const VERSION = 'form-v3';
 const SHELL = '/';
 
 self.addEventListener('install', (event) => {
@@ -22,7 +22,7 @@ self.addEventListener('activate', (event) => {
 });
 
 function isStaticAsset(url) {
-  return url.pathname.startsWith('/_next/static/') || /^\/(icon[\w-]*\.(png|svg)|manifest\.webmanifest)$/.test(url.pathname);
+  return url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/exercises/') || /^\/(icon[\w-]*\.(png|svg)|manifest\.webmanifest)$/.test(url.pathname);
 }
 
 self.addEventListener('fetch', (event) => {

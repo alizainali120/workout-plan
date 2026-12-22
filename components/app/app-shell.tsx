@@ -50,6 +50,28 @@ function Shell() {
     }
   }, []);
 
+  // iOS home-screen apps sometimes measure the screen wrong for a moment on
+  // launch or return, so the fixed tab bar sits too high until something
+  // scrolls. Nudging the scroll position makes Safari lay it out again.
+  useEffect(() => {
+    const relayout = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+      window.scrollBy(0, 1);
+      window.scrollBy(0, -1);
+    }));
+    const onVisible = () => { if (document.visibilityState === 'visible') relayout(); };
+    relayout();
+    const late = setTimeout(relayout, 400);
+    window.addEventListener('pageshow', relayout);
+    window.addEventListener('orientationchange', relayout);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearTimeout(late);
+      window.removeEventListener('pageshow', relayout);
+      window.removeEventListener('orientationchange', relayout);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   const go = (t: Tab) => {
     history.replaceState(null, '', `#${t}`);
     setTab(t);
@@ -79,10 +101,10 @@ function Shell() {
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-lg pb-[calc(9rem+env(safe-area-inset-bottom))]">
-      <SyncPill />
       {/* Solid strip behind the status bar so scrolled content never blurs under it. */}
       <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-background" />
       <main className="px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)]">
+        <SyncNotice onOpen={() => go('settings')} hideOnSettings={tab === 'settings'} />
         {tab === 'today' && <Today />}
         {tab === 'food' && <FoodScreen />}
         {tab === 'progress' && <Progress />}
@@ -108,15 +130,28 @@ function Shell() {
   );
 }
 
-function SyncPill() {
+/**
+ * Sync status as a solid banner at the top of the page (not a floating,
+ * see-through pill, which iOS drew blurred and over the heading).
+ */
+function SyncNotice({ onOpen, hideOnSettings }: { onOpen(): void; hideOnSettings: boolean }) {
   const { pending, online, syncing, syncError } = useStore();
   if (online && pending === 0 && !syncError) return null;
+  if (syncError) {
+    // Settings shows the full error with its own actions.
+    if (hideOnSettings) return null;
+    return (
+      <button type="button" onClick={onOpen} className="mb-3 flex w-full items-center gap-2 rounded-2xl bg-red-950 px-3 py-2.5 text-left text-sm font-medium text-red-100 active:bg-red-900">
+        <RefreshCw className="size-4 shrink-0" />
+        <span className="flex-1">A change did not sync. It will keep retrying.</span>
+        <span className="shrink-0 text-red-300">Details</span>
+      </button>
+    );
+  }
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[max(env(safe-area-inset-top),0.5rem)] z-50 flex justify-center">
-      <div className={cn('flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium shadow-lg backdrop-blur', syncError ? 'border-destructive/50 bg-destructive/20 text-destructive' : 'border-border bg-card/90 text-muted-foreground')}>
-        {!online ? <CloudOff className="size-3.5" /> : <RefreshCw className={cn('size-3.5', syncing && 'animate-spin')} />}
-        {syncError ? 'Sync problem: see Settings' : !online ? `Offline${pending ? ` · ${pending} to sync` : ''}` : `Syncing ${pending}`}
-      </div>
-    </div>
+    <p className="mb-3 flex items-center gap-2 rounded-2xl bg-secondary px-3 py-2 text-sm text-muted-foreground">
+      {!online ? <CloudOff className="size-4 shrink-0" /> : <RefreshCw className={cn('size-4 shrink-0', syncing && 'animate-spin')} />}
+      {!online ? `Offline${pending ? ` · ${pending} to sync when you are back online` : ''}` : `Syncing ${pending}…`}
+    </p>
   );
 }

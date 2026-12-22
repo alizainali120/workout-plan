@@ -12,8 +12,10 @@ export const CARDIO_ID = 3;
 export const REST_ID = 7;
 export const HOME_ID = 8;
 export const CORE_ID = 9;
+/** Power and core (med ball, push press, pull-ups): picked by hand, outside the rotation. */
+export const POWER_ID = 10;
 /** Order in the "Change" list. */
-export const PICKER_ORDER = [...GYM_ROTATION, HOME_ID, CORE_ID, CARDIO_ID, REST_ID];
+export const PICKER_ORDER = [...GYM_ROTATION, POWER_ID, HOME_ID, CORE_ID, CARDIO_ID, REST_ID];
 
 /** Counting sessions, newest first. */
 function history(data: AppData, before?: string) {
@@ -38,7 +40,7 @@ export function nextGym(data: AppData, today: string): number {
 export function recommend(data: AppData, today: string): number {
   const trained = new Set(
     history(data, today)
-      .filter((s) => (GYM_ROTATION as readonly number[]).includes(s.program_day_id) || s.program_day_id === HOME_ID)
+      .filter((s) => (GYM_ROTATION as readonly number[]).includes(s.program_day_id) || s.program_day_id === HOME_ID || s.program_day_id === POWER_ID)
       .map((s) => s.date),
   );
   if ([1, 2, 3].every((n) => trained.has(addDays(today, -n)))) return REST_ID;

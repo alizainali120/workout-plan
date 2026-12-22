@@ -200,10 +200,53 @@ export const EXERCISES: ExerciseDef[] = [
   ex('cable-crunch', 'Cable crunch', 'cable'),
   ex('kettlebell-swing', 'Kettlebell swing', 'kettlebell'),
   ex('farmer-carry', "Farmer's carry (reps = steps)", 'dumbbell'),
+
+  // Power and core (from the trainer session of Dec 22, 2026). The database has
+  // no medicine-ball equipment type; 'kettlebell' gives the right "lb total" label.
+  ex('med-ball-rotational-throw', 'Medicine ball rotational wall throw (each side)', 'kettlebell', {
+    increment_lb: 2,
+    default_alt_ids: ['cable-woodchop'],
+    form_cue: 'Staggered stance side-on to the wall. Ball low by the back hip, then turn hips and torso and throw it into the wall. Fast and explosive; catch, reset, repeat. Log the ball weight. Superset 1: go straight to the slam, then rest.',
+  }),
+  ex('med-ball-slam', 'Kneeling-to-standing medicine ball slam', 'kettlebell', {
+    increment_lb: 2,
+    default_alt_ids: ['kettlebell-swing'],
+    form_cue: 'Kneel tall, ball overhead, slam it in front of you. Stand up, rise onto your toes with the ball overhead and slam again. That pair is one rep.',
+    start_weight_lb: 12,
+    start_note: '12 lb ball in the trainer session.',
+  }),
+  ex('db-push-press', 'Dumbbell push press', 'dumbbell', {
+    default_alt_ids: ['seated-db-press', 'shoulder-press'],
+    form_cue: 'Dumbbells at the shoulders. Small dip at the hips and knees, then drive up hard and use that push to press the weights overhead. Lower under control. Superset 2: push press, pull-ups, negatives, crossover fly, then rest.',
+    start_weight_lb: 25,
+    start_note: '25 lb each hand in the trainer session.',
+  }),
+  ex('negative-pull-up', 'Negative pull-ups (slow lowering)', 'bodyweight', {
+    start_weight_lb: 0,
+    default_alt_ids: ['assisted-pull-up', 'pull-up'],
+    form_cue: 'Jump or step up so your chin is over the bar, then lower yourself as slowly as you can, 3 to 5 seconds, to a full hang.',
+  }),
+  ex('low-cable-crossover', 'Low cable crossover fly (low to high)', 'cable', {
+    increment_lb: 2.5,
+    default_alt_ids: ['pec-deck', 'incline-db-press'],
+    form_cue: 'Both pulleys low. Hold the opposite handle in each hand so your arms cross in front of your hips, then sweep up and out to shoulder height. Weight is per side.',
+    start_weight_lb: 12,
+    start_note: '12 lb per side in the trainer session.',
+  }),
+  ex('cable-woodchop', 'Cable woodchop, low to high (each side)', 'cable', {
+    increment_lb: 2.5,
+    default_alt_ids: ['med-ball-rotational-throw', 'cable-crunch'],
+    form_cue: 'Hips back, chest toward the floor, both hands on one handle by the opposite knee. Turn the trunk and lift the handle diagonally to high on the other side, like a golf swing. Arms stay long; the turn comes from the trunk.',
+  }),
+  ex('rotational-back-extension', 'Rotational back extension (Roman chair)', 'bodyweight', {
+    start_weight_lb: 0,
+    default_alt_ids: ['back-extension', 'weighted-back-extension'],
+    form_cue: 'Hips on the pad, upper body hanging. Lower with hands together, come up and turn to one side, lower, come up and turn to the other side. Each turn is one rep. Hold a light plate only once bodyweight is easy.',
+  }),
 ];
 
 /** Offered under "Add exercise" before you have added anything yourself. */
-export const SUGGESTED_EXTRAS = ['dip', 'pull-up', 'face-pull', 'hammer-curl', 'hanging-knee-raise', 'cable-crunch', 'farmer-carry'];
+export const SUGGESTED_EXTRAS = ['dip', 'pull-up', 'face-pull', 'hammer-curl', 'hanging-knee-raise', 'cable-crunch', 'cable-woodchop', 'rotational-back-extension', 'farmer-carry'];
 
 /** Cardio you can add to any workout. Ticked in the checklist. */
 export const CARDIO_EXTRAS = [
@@ -313,6 +356,17 @@ export const PROGRAM_EXERCISES: ProgramExerciseDef[] = [
     ['home-lunge', 'reverse-lunge', 3, 10, 12, SMALL],
     ['home-knee-raise', 'hanging-knee-raise', 3, 10, 15, SMALL],
   ]),
+  // Power and core: two supersets, then rotation and lower back.
+  ...day(10, [
+    ['pow-wall-throw', 'med-ball-rotational-throw', 3, 5, 5, SMALL],
+    ['pow-slam', 'med-ball-slam', 3, 5, 8, SMALL],
+    ['pow-push-press', 'db-push-press', 3, 6, 8, BIG],
+    ['pow-pull-up', 'pull-up', 3, 4, 6, BIG],
+    ['pow-negative', 'negative-pull-up', 2, 2, 3, BIG],
+    ['pow-crossover', 'low-cable-crossover', 3, 12, 15, SMALL],
+    ['pow-woodchop', 'cable-woodchop', 3, 10, 12, SMALL],
+    ['pow-back-ext', 'rotational-back-extension', 2, 10, 12, SMALL],
+  ]),
   ...day(6, [
     ['sat-chest-press', 'standing-chest-press', 3, 10, 12, BIG],
     ['sat-lateral', 'lateral-raise', 4, 12, 15, SMALL],
@@ -397,6 +451,12 @@ export const PROGRAM_DAYS: ProgramDayDef[] = [
       { id: 'core-4', label: 'Side plank 2 × 30 s each side' },
       { id: 'core-5', label: 'Bicycle crunch 3 × 20' },
     ],
+  },
+  {
+    weekday: 10, name: 'Power and core: med ball, push press, pull-ups', kind: 'lift',
+    finisher_json: [{ id: 'walk', kind: 'walk', minutes: 10, incline: '4–8%' }],
+    // The woodchop and rotational back extension are the core work here.
+    abs_json: [],
   },
 ];
 
