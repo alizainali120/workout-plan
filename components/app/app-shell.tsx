@@ -57,11 +57,20 @@ function Shell() {
   useEffect(() => {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
     if (!standalone) return;
+    // The screen size is not a reliable reference (iOS can report a normal
+    // viewport shorter than the screen), so compare with the tallest viewport
+    // this device has reported in this orientation, remembered across launches.
     const measure = () => {
       const landscape = window.matchMedia('(orientation: landscape)').matches;
-      const full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-      const gap = full - window.innerHeight;
-      // Only a status-bar-sized gap is this bug; anything else is left alone.
+      const key = `viewport-max:${screen.width}x${screen.height}:${landscape ? 'l' : 'p'}`;
+      const h = window.innerHeight;
+      let tallest = Number(localStorage.getItem(key)) || 0;
+      if (h > tallest) {
+        tallest = h;
+        localStorage.setItem(key, String(h));
+      }
+      const gap = tallest - h;
+      // Only a status-bar-sized gap is this bug; a keyboard or anything else is left alone.
       document.documentElement.style.setProperty('--tabbar-drop', gap > 0 && gap <= 80 ? `${gap}px` : '0px');
     };
     const soon = () => { measure(); requestAnimationFrame(measure); };
