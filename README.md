@@ -53,6 +53,7 @@ Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts,
 - Scale weight (90 days) with a 7-day average.
 - Waist.
 - Main lifts (heaviest set each session).
+- **Activity rings** (top of Progress): three rings a day, like Apple Health — a workout logged, 8,000 steps, 160 g protein — for the week or month, with days worked out, days each goal was hit and days all three were hit. Tap a day for its numbers.
 - Steps (14 days).
 - Calories burned: Apple Health active energy, plus estimates for logged workouts.
 
@@ -151,14 +152,18 @@ Data path: VeSync scale → VeSync app → Apple Health → Shortcut → `POST /
    1. **Find Health Samples** where Type is *Weight*, sort by *Start Date*, *Latest First*, limit 1.
    2. **Format Date**: the sample's *Start Date*, format *ISO 8601*, include time.
    3. **Find Health Samples** where Type is *Body Fat Percentage*, latest first, limit 1.
-   4. **Find Health Samples** where Type is *Steps*, Start Date *is today*, **Group By Day**, limit 1.
-   5. **Find Health Samples** where Type is *Active Energy*, Start Date *is today*, **Group By Day**, limit 1.
+   4. **Find Health Samples** where Type is *Steps*, Start Date *is in the last 7 days*, **Group By Day**, sort by *Start Date*, no limit. Check that **Group By** says *Day*: without it the shortcut sends one few-minute sample (for example 45 steps) instead of the day's total.
+   5. **Find Health Samples** where Type is *Active Energy*, the same options as steps.
    6. **Get Contents of URL**: the URL from step 2, Method **POST**, Header `Authorization` = the Authorization value, Request Body **JSON**:
       - `weight` (Number) = Weight sample → *Value*
       - `weight_date` (Text) = Formatted Date
       - `body_fat` (Number) = Body Fat sample → *Value*
-      - `steps` (Number) = Steps sample → *Value*
-      - `active_kcal` (Number) = Active Energy sample → *Value*
+      - `steps` (Text) = Steps samples → *Value*
+      - `steps_dates` (Text) = Steps samples → *Start Date*
+      - `active_kcal` (Text) = Active Energy samples → *Value*
+      - `active_dates` (Text) = Active Energy samples → *Start Date*
+
+      The step and energy fields are **Text** because each holds a list, one day per line; the app pairs each value with its date. Sending the whole week means a day missed by a locked-phone run is filled in by the next run. Totals are never lowered.
    7. **Get Dictionary Value** for key `message` in *Contents of URL*; **If** *Dictionary Value* *has any value* → **Show Notification** with *Dictionary Value*. This is the daily reminder (no workout in 3+ days, waist check due, or a low step count). It is only sent between noon and 8 PM, and is empty on most days.
    8. Run it once and allow Health access. Settings shows the last sync time.
 4. **Automation → New → Time of Day**: 5:00 PM daily (reminders) and 9:00 PM daily (the day's full totals, no reminder), both **Run Immediately**, running the same shortcut.

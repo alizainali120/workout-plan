@@ -58,10 +58,40 @@ export function parseShortcutDate(input: unknown, timeZone: string): string | nu
   return zonedWallTimeToISO(wall, timeZone);
 }
 
+/** A Shortcut list arrives as an array or as text with one item per line. */
+function lines(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (typeof v === 'string') return v.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  return v === undefined || v === null ? [] : [v];
+}
+
+/**
+ * Daily totals from a Shortcut. With dates (one per value, as "Find Health
+ * Samples … Group By Day" gives), each value is that day's total, so a week can
+ * be sent at once and missed days fill in. Without dates every value counts
+ * toward today: a lone number is today's total, and loose samples are summed
+ * rather than keeping only the first one.
+ */
+function dailyTotals(values: unknown, dates: unknown, timeZone: string, today: string): Map<string, number> {
+  const out = new Map<string, number>();
+  const vs = lines(values).map(num);
+  const ds = lines(dates);
+  vs.forEach((v, i) => {
+    if (v === null) return;
+    const at = ds.length ? parseShortcutDate(ds[i], timeZone) : null;
+    const date = at ? localDateOf(at, timeZone) : today;
+    if (ds.length && !at) return; // a value whose date cannot be read is dropped, not guessed
+    out.set(date, ds.length ? v : (out.get(date) ?? 0) + v);
+  });
+  return out;
+}
+
 /**
  * The flat payload an Apple Shortcut sends:
  * { "weight": 181.2, "weight_date": "2026-12-16T07:01:00-06:00", "body_fat": 18.5, "steps": 8123, "sleep_hours": 7.2 }
  * Every field is optional; numbers may arrive as text. Weight is in lb.
+ * steps and active_kcal may also be lists of daily totals with matching
+ * steps_dates and active_dates lists (the last 7 days, grouped by day).
  * Weight needs its own date: without one, the latest reading would be saved
  * again under a new time on every run.
  */
@@ -89,16 +119,20 @@ function parseShortcutPayload(input: Obj, timeZone: string, now: Date): HealthPa
     }
     if (at && (row.weight_lb !== undefined || row.body_fat_pct !== undefined)) measurements.push(row);
   }
-  const steps = num(input.steps);
+  const today = localDateOf(now.toISOString(), timeZone);
+  const days = new Map<string, HealthActivity>();
+  const dayRow = (date: string) => days.get(date) ?? days.set(date, { date }).get(date)!;
+  const daily = (key: 'steps' | 'active_kcal', values: unknown, dates: unknown, max: number) => {
+    for (const [date, total] of dailyTotals(values, dates, timeZone, today)) {
+      if (total < 0 || total >= max) { errors.push(`${key}: out of range on ${date}`); continue; }
+      dayRow(date)[key] = Math.round(total);
+    }
+  };
+  daily('steps', input.steps, input.steps_dates, 200_000);
+  daily('active_kcal', input.active_kcal ?? input.active_energy, input.active_dates, 20_000);
   const sleep = num(input.sleep_hours);
-  const active = num(input.active_kcal ?? input.active_energy);
-  if (steps !== null || sleep !== null || active !== null) {
-    const day: HealthActivity = { date: localDateOf(now.toISOString(), timeZone) };
-    if (steps !== null && steps >= 0 && steps < 200_000) day.steps = Math.round(steps);
-    if (sleep !== null && sleep >= 0 && sleep <= 24) day.sleep_hours = Math.round(sleep * 100) / 100;
-    if (active !== null && active >= 0 && active < 20_000) day.active_kcal = Math.round(active);
-    activity.push(day);
-  }
+  if (sleep !== null && sleep >= 0 && sleep <= 24) dayRow(today).sleep_hours = Math.round(sleep * 100) / 100;
+  activity.push(...days.values());
   if (!measurements.length && !activity.length && !errors.length) throw new Error('Nothing to save: send weight, body_fat, steps, active_kcal or sleep_hours');
   return { measurements, activity, skipped: 0, errors };
 }

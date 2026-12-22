@@ -44,3 +44,24 @@ describe('offline outbox', () => {
     expect(new Set(merged.sets.map((s) => s.client_id)).size).toBe(merged.sets.length);
   });
 });
+
+describe('sending a session', () => {
+  it('never sends user_id, so a set read back from the server and a new set can share one upsert', async () => {
+    const { applyOp } = await import('@/lib/data/remote');
+    const calls: { table: string; rows: unknown; opts: unknown }[] = [];
+    const query = { not: () => query, then: (ok: (v: unknown) => void) => ok({ data: null, error: null }) };
+    const sb = {
+      from: (table: string) => ({
+        upsert: (rows: unknown, opts: unknown) => { calls.push({ table, rows, opts }); return Promise.resolve({ data: null, error: null }); },
+        delete: () => ({ eq: () => query }),
+      }),
+    };
+    // Set 1 came from the server (carries user_id); set 2 was just ticked on the phone.
+    const fromServer = { ...set('s1', 1), user_id: 'owner' } as SetRecord;
+    await applyOp(sb as never, { kind: 'session', key: 'session:s1', session: { ...session('s1'), user_id: 'owner' } as SessionRecord, sets: [fromServer, set('s1', 2)] });
+    const sets = calls.find((c) => c.table === 'set_logs')!;
+    expect((sets.rows as object[]).every((r) => !('user_id' in r))).toBe(true);
+    expect(sets.opts).toMatchObject({ defaultToNull: false });
+    expect(calls.find((c) => c.table === 'sessions')!.rows).not.toHaveProperty('user_id');
+  });
+});

@@ -74,3 +74,23 @@ describe('Apple Shortcut payload', () => {
     expect(r.activity[0].steps).toBe(8123);
   });
 });
+
+describe('Shortcut step history', () => {
+  const now = new Date('2026-12-22T23:00:00Z'); // 5 PM in Chicago
+  it('saves a week of daily totals, one per date, so missed days fill in', () => {
+    const r = parseHealthPayload({
+      steps: '6012\n8,450\n3120',
+      steps_dates: 'Dec 20, 2026 at 12:00 AM\nDec 21, 2026 at 12:00 AM\nDec 22, 2026 at 12:00 AM',
+      active_kcal: [410, 520], active_dates: ['2026-12-21T00:00:00-06:00', '2026-12-22T00:00:00-06:00'],
+    }, 'America/Chicago', now);
+    expect(r.activity).toEqual([
+      { date: '2026-12-20', steps: 6012 },
+      { date: '2026-12-21', steps: 8450, active_kcal: 410 },
+      { date: '2026-12-22', steps: 3120, active_kcal: 520 },
+    ]);
+  });
+  it('adds up loose samples for today instead of keeping only the first one', () => {
+    const r = parseHealthPayload({ steps: '45\n1200\n830' }, 'America/Chicago', now);
+    expect(r.activity).toEqual([{ date: '2026-12-22', steps: 2075 }]);
+  });
+});
