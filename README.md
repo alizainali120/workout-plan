@@ -10,7 +10,7 @@ Stack: Next.js 16 (App Router), TypeScript, Tailwind CSS 4, shadcn/ui, Recharts,
 
 **Workout screen**
 - **What to do today:** the next workout in a rotation (Upper A → Lower A → Upper B → Lower B → Shoulders/arms), not tied to the weekday. Rest is suggested after three training days in a row, and never more than 5 training days in any 7. "Then …" shows the next three.
-- **Change:** pick any workout instead: the five gym ones, **Home bodyweight** (pull-ups, push-ups, squats, lunges, knee raises, then Cindy), **Core at home**, **Run or cardio**, or **Rest**. The rotation continues from what you did. Workouts can be renamed, and you can do more than one a day ("Also today").
+- **Change:** pick any workout instead: the five gym ones, **Power and core** (med ball, push press, pull-ups, woodchop, back extension), **Home bodyweight** (pull-ups, push-ups, squats, lunges, knee raises, then Cindy), **Core at home**, **Run or cardio**, or **Rest**. The rotation continues from what you did. Workouts can be renamed, and you can do more than one a day ("Also today").
 - **Switches** in Change:
   - **Hotel gym:** dumbbell or bodyweight versions of every exercise, equipment-free abs and HIIT.
   - **Easy day:** one set fewer, no weight increases, no HIIT.

@@ -28,6 +28,11 @@ describe('rotation', () => {
     expect(recommend(data(s), '2026-12-16')).toBe(7);
     expect(recommend(data(s.slice(1)), '2026-12-16')).toBe(4);
   });
+  it('power and core counts as a training day but does not move the rotation', () => {
+    const s = [session('2026-12-13', 1), session('2026-12-14', 10), session('2026-12-15', 2)];
+    expect(recommend(data(s), '2026-12-16')).toBe(7);
+    expect(recommend(data(s.slice(1)), '2026-12-16')).toBe(4);
+  });
   it('caps training at 5 days in any 7', () => {
     const s = ['2026-12-10', '2026-12-11', '2026-12-13', '2026-12-14', '2026-12-15'].map((d, i) => session(d, [1, 2, 4, 5, 6][i]));
     // Only two in a row, but five in the last six days.

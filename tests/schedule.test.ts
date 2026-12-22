@@ -101,3 +101,24 @@ describe('incline walk', () => {
     expect(finishersFor(tue, 1, false)[0]).toMatchObject({ kind: 'walk', easy: true });
   });
 });
+
+describe('power and core workout', () => {
+  it('lists the trainer session in order, outside the gym rotation', () => {
+    expect(ids(10, 1)).toEqual([
+      'med-ball-rotational-throw', 'med-ball-slam', 'db-push-press', 'pull-up',
+      'negative-pull-up', 'low-cable-crossover', 'cable-woodchop', 'rotational-back-extension',
+    ]);
+    expect(isLiftDay(program, 10)).toBe(true);
+  });
+  it('has a drawing on disk, a demo video and a substitute for every exercise', async () => {
+    const { existsSync } = await import('node:fs');
+    const { EXERCISE_GUIDES } = await import('@/lib/program/guides');
+    for (const id of ids(10, 1)) {
+      const g = EXERCISE_GUIDES[id];
+      expect(program.exercises[id], id).toBeDefined();
+      expect(existsSync(`public${g.image}`), id).toBe(true);
+      expect(g.video?.url, id).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=/);
+      expect(g.instead, id).toBeTruthy();
+    }
+  });
+});

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 190" role="img" aria-label="Rotational back extension (Roman chair): Lower, hands together, then Rise, turn to one side">
+  <title>Rotational back extension (Roman chair)</title>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker></defs>
+  <rect width="340" height="190" rx="16" fill="#f4f4f5"/>
+  <line x1="170" y1="16" x2="170" y2="160" stroke="#d4d4d8" stroke-width="2" stroke-dasharray="4 4"/>
+  <g font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#3f3f46">
+  <g transform="translate(5,0)">
+    <g stroke="#18181b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"><g stroke="#a1a1aa"><line x1="20" y1="151" x2="150" y2="151" stroke-width="4"/><line x1="144" y1="150" x2="96" y2="108"/><line x1="84" y1="96" x2="102" y2="110" stroke-width="12"/><circle cx="140" cy="138" r="5"/></g>
+      <polyline points="134,134 92,98"/><polyline points="92,98 76,126"/><circle cx="70" cy="136" r="9" fill="#18181b" stroke="none"/><polyline points="78,124 88,120"/></g>
+    <text x="80" y="178" text-anchor="middle">1 · Lower, hands together</text>
+  </g>
+  <g transform="translate(175,0)">
+    <g stroke="#18181b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"><g stroke="#a1a1aa"><line x1="20" y1="151" x2="150" y2="151" stroke-width="4"/><line x1="144" y1="150" x2="96" y2="108"/><line x1="84" y1="96" x2="102" y2="110" stroke-width="12"/><circle cx="140" cy="138" r="5"/></g>
+      <polyline points="134,134 92,98"/><polyline points="92,98 56,68"/><circle cx="46" cy="60" r="9" fill="#18181b" stroke="none"/><polyline points="60,72 62,40"/><polyline points="60,72 70,88"/>
+      <path d="M34,96 Q20,70 40,34" stroke="#ea580c" stroke-width="3" stroke-dasharray="6 5" fill="none" marker-end="url(#a)"/></g>
+    <text x="80" y="178" text-anchor="middle">2 · Rise, turn to one side</text>
+  </g>
+  </g>
+</svg>

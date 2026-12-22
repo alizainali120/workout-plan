@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
-import { Check, ChevronDown, Repeat2, SkipForward, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, PlayCircle, Repeat2, SkipForward, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { SlotAdvice } from '@/lib/coach';
 import { useData, useStore } from '@/lib/data/store';
 import type { SessionRecord, SetRecord } from '@/lib/data/types';
 import { perSideFromTotal } from '@/lib/progression';
+import { EXERCISE_GUIDES, demoSearchUrl } from '@/lib/program/guides';
 import type { Slot } from '@/lib/program/schedule';
 import { cn } from '@/lib/utils';
 import { effortOf, fmt, formatSets, prefillFor } from '@/lib/workout';
@@ -228,6 +229,7 @@ export function ExerciseCard({ session, slot, sets, open, advice, easy, extra, s
             <SuggestionLine kind={prefill.suggestion.kind} reason={prefill.suggestion.reason} />
             {exercise.form_cue ? <p className="text-xs text-muted-foreground">{exercise.form_cue}</p> : null}
           </div>
+          <HowTo id={exercise.id} name={exercise.name} />
 
           <div className="space-y-2">
             <div className="grid grid-cols-[1.25rem_1.35fr_1fr_2.75rem] gap-2 px-0.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -298,4 +300,28 @@ export function ExerciseCard({ session, slot, sets, open, advice, easy, extra, s
 function SuggestionLine({ kind, reason }: { kind: string; reason: string }) {
   const color = kind === 'increase' ? 'text-primary' : kind === 'decrease' ? 'text-amber-300' : 'text-foreground/80';
   return <p className={cn('text-sm', color)}>{reason}</p>;
+}
+
+/** Picture, equipment substitutes and a demo video for the exercise being done. */
+function HowTo({ id, name }: { id: string; name: string }) {
+  const guide = EXERCISE_GUIDES[id];
+  return (
+    <div className="space-y-2">
+      {guide?.image ? (
+        // A plain img: the drawing is a static SVG that the service worker keeps for offline use.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={guide.image} alt={`${name}: start and finish positions`} width={340} height={190} className="w-full rounded-2xl" />
+      ) : null}
+      {guide?.instead ? <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">Different equipment?</span> {guide.instead}</p> : null}
+      <a
+        href={guide?.video?.url ?? demoSearchUrl(name)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-primary active:bg-accent"
+      >
+        <PlayCircle className="size-4" />
+        {guide?.video ? `Watch a demo (${guide.video.by})` : 'Find a demo video'}
+      </a>
+    </div>
+  );
 }
