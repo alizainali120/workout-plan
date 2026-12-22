@@ -50,24 +50,33 @@ function Shell() {
     }
   }, []);
 
-  // iOS home-screen apps sometimes measure the screen wrong for a moment on
-  // launch or return, so the fixed tab bar sits too high until something
-  // scrolls. Nudging the scroll position makes Safari lay it out again.
+  // iOS home-screen apps sometimes start with the page measured shorter than
+  // the screen (by about the status bar's height) until the page scrolls, so a
+  // bar pinned to the bottom floats ~60 pt up. A short page cannot scroll, so it
+  // can stay that way. Measure the gap and move the tab bar down by it.
   useEffect(() => {
-    const relayout = () => requestAnimationFrame(() => requestAnimationFrame(() => {
-      window.scrollBy(0, 1);
-      window.scrollBy(0, -1);
-    }));
-    const onVisible = () => { if (document.visibilityState === 'visible') relayout(); };
-    relayout();
-    const late = setTimeout(relayout, 400);
-    window.addEventListener('pageshow', relayout);
-    window.addEventListener('orientationchange', relayout);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+    if (!standalone) return;
+    const measure = () => {
+      const landscape = window.matchMedia('(orientation: landscape)').matches;
+      const full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+      const gap = full - window.innerHeight;
+      // Only a status-bar-sized gap is this bug; anything else is left alone.
+      document.documentElement.style.setProperty('--tabbar-drop', gap > 0 && gap <= 80 ? `${gap}px` : '0px');
+    };
+    const soon = () => { measure(); requestAnimationFrame(measure); };
+    const onVisible = () => { if (document.visibilityState === 'visible') soon(); };
+    soon();
+    const timers = [100, 500, 1500].map((ms) => setTimeout(measure, ms));
+    window.addEventListener('resize', measure);
+    window.addEventListener('pageshow', soon);
+    window.addEventListener('orientationchange', soon);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      clearTimeout(late);
-      window.removeEventListener('pageshow', relayout);
-      window.removeEventListener('orientationchange', relayout);
+      timers.forEach(clearTimeout);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('pageshow', soon);
+      window.removeEventListener('orientationchange', soon);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
@@ -110,7 +119,7 @@ function Shell() {
         {tab === 'progress' && <Progress />}
         {tab === 'settings' && <SettingsScreen />}
       </main>
-      <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-xl">
+      <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-[calc(-1*var(--tabbar-drop,0px))] z-40 border-t border-border bg-background/90 backdrop-blur-xl">
         <div className="mx-auto grid max-w-lg grid-cols-4">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
